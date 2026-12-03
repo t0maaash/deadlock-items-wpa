@@ -5,9 +5,11 @@ Postup:
   2. Pro každý fold k: model se trénuje na tréninkových stavech ostatních foldů a predikuje
      (a) tréninkové stavy foldu k (out-of-fold -> kalibrace), (b) stavy všech nákupů ve foldu k (pre-buy WP).
      Síla hrdinů (vyhlazený WR hrdiny) se počítá jen z trénovacích foldů.
+     Složení týmů: pro každého hrdinu příznak hc_<id> = +1 (ve vlastním týmu), −1 (u soupeře), 0 (nehraje),
+     takže model může naučit i interakce hrdiny se stavem (např. comeback potenciál, škálování).
   3. WPA předmětu = mean(won − pre_wp) přes nákupy; SE cluster-robustní po zápasech.
 
-    python scripts/crossfit_wpa.py [--folds 5]
+    python scripts/crossfit_wpa.py [--folds 5] [--no-hero-comp]
 
 Výstupy: data/purchase_wp/*.parquet, reports/wpa_items.csv, reports/calibration.csv, reports/reliability.csv
 """
@@ -48,7 +50,15 @@ def hero_strength(mh: pd.DataFrame, train_matches: np.ndarray) -> pd.DataFrame:
     return s.groupby(["match_id", "team"])["hl"].mean().unstack("team").rename(columns={"Team0": "h0", "Team1": "h1"})
 
 
-def add_features(df: pd.DataFrame, hs: pd.DataFrame) -> pd.DataFrame:
+def hero_comp(mh: pd.DataFrame) -> pd.DataFrame:
+    """Matice zápas × hrdina z pohledu Team0: +1 Team0, −1 Team1, 0 nehraje."""
+    sign = np.where(mh["team"] == "Team0", 1, -1)
+    c = mh.assign(s=sign).pivot_table(index="match_id", columns="hero_id", values="s", aggfunc="sum", fill_value=0)
+    c.columns = [f"hc_{h}" for h in c.columns]
+    return c.astype("int8")
+
+
+def add_features(df: pd.DataFrame, hs: pd.DataFrame, comp: pd.DataFrame | None = None) -> pd.DataFrame:
     df["nw_lead"] = df["nw_own"] - df["nw_enemy"]
     df["items_lead"] = df["items_own"] - df["items_enemy"]
     df["kills_lead"] = df["kills_own"] - df["kills_enemy"]
@@ -59,6 +69,10 @@ def add_features(df: pd.DataFrame, hs: pd.DataFrame) -> pd.DataFrame:
     df["hero_own"] = np.where(own_is0, h0, h1)
     df["hero_enemy"] = np.where(own_is0, h1, h0)
     df["hero_lead"] = df["hero_own"] - df["hero_enemy"]
+    if comp is not None:
+        m = comp.reindex(df["match_id"].to_numpy()).fillna(0).to_numpy(dtype="int8")
+        m = m * np.where(own_is0, 1, -1).astype("int8")[:, None]
+        df = pd.concat([df.reset_index(drop=True), pd.DataFrame(m, columns=comp.columns)], axis=1)
     return df
 
 
@@ -71,7 +85,8 @@ def ece(p: np.ndarray, y: np.ndarray, m: int = 20) -> float:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, default=5)
-    ap.add_argument("--batch", type=int, default=4_000_000)
+    ap.add_argument("--batch", type=int, default=2_000_000)
+    ap.add_argument("--no-hero-comp", action="store_true", help="bez příznaků složení týmů (verze v1)")
     args = ap.parse_args()
     K = args.folds
     t0 = time.time()
@@ -81,6 +96,9 @@ def main() -> None:
     fold_sql = f"hash(match_id) % {K}"
     tr = con.sql(f"SELECT *, {fold_sql} AS fold FROM 'data/states/train/*.parquet'").df()
     mh = con.sql("SELECT * FROM 'data/states/heroes/*.parquet'").df()
+    comp = None if args.no_hero_comp else hero_comp(mh)
+    feats = FEATURES + ([] if comp is None else list(comp.columns))
+    print(f"příznaků: {len(feats)}")
     print(f"tréninkových stavů: {len(tr):,}, zápasů: {tr['match_id'].nunique():,} ({time.time() - t0:.0f} s)")
 
     oof = []
@@ -93,13 +111,13 @@ def main() -> None:
     for k in range(K):
         train_matches = tr.loc[tr["fold"] != k, "match_id"].unique()
         hs = hero_strength(mh, train_matches)
-        trk = add_features(tr[tr["fold"] != k].copy(), hs)
+        trk = add_features(tr[tr["fold"] != k].copy(), hs, comp)
         model = HistGradientBoostingClassifier(max_iter=500, learning_rate=0.05, max_leaf_nodes=63,
                                                l2_regularization=1.0, early_stopping=True,
                                                validation_fraction=0.1, random_state=k)
-        model.fit(trk[FEATURES], trk["won"])
-        tek = add_features(tr[tr["fold"] == k].copy(), hs)
-        tek["p"] = model.predict_proba(tek[FEATURES])[:, 1]
+        model.fit(trk[feats], trk["won"])
+        tek = add_features(tr[tr["fold"] == k].copy(), hs, comp)
+        tek["p"] = model.predict_proba(tek[feats])[:, 1]
         oof.append(tek[["match_id", "t", "won", "p", "match_mode"]])
         del trk
 
@@ -108,8 +126,8 @@ def main() -> None:
         ).to_arrow_reader(args.batch)
         n_k = 0
         for i, rb in enumerate(reader):
-            pb = add_features(rb.to_pandas(), hs)
-            pb["pre_wp"] = model.predict_proba(pb[FEATURES])[:, 1]
+            pb = add_features(rb.to_pandas(), hs, comp)
+            pb["pre_wp"] = model.predict_proba(pb[feats])[:, 1]
             pb["fold"] = k
             pb[["match_id", "team", "hero_id", "item_id", "name", "tier", "slot", "t", "badge_own", "won",
                 "pre_wp", "fold"]].to_parquet(out_dir / f"fold{k}_{i:03d}.parquet", index=False)
