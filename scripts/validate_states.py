@@ -52,7 +52,7 @@ print("4) Ukázka stavu jednoho nákupu tier 4")
 q("""
 SELECT name, t, nw_own, nw_enemy, items_own, items_enemy, kills_own, kills_enemy, dead_own, dead_enemy,
        obj_t1_own, obj_t2_own, mid_own, won
-FROM 'data/purchase_states.parquet' WHERE tier = 4 LIMIT 3
+FROM 'data/states/purchase/*.parquet' WHERE tier = 4 LIMIT 3
 """)
 
 print("5) Hodnota předmětů v ruce vs. interpolovaný net worth (podíl utracených soulů)")
@@ -60,5 +60,5 @@ q("""
 SELECT (t//300)*5 AS minuta, count(*) n,
        round(median(items_own / nullif(nw_own, 0)), 3) median_podil,
        round(avg((items_own > nw_own * 1.05)::INT)*100, 1) AS items_gt_nw_pct
-FROM 'data/train_states.parquet' WHERE t >= 180 GROUP BY 1 ORDER BY 1 LIMIT 10
+FROM 'data/states/train/*.parquet' WHERE t >= 180 GROUP BY 1 ORDER BY 1 LIMIT 10
 """)

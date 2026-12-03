@@ -11,18 +11,27 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 - [PLAN.md](PLAN.md) – celkový plán (fáze 0–6)
 - [reports/eda_2026-12-03.md](reports/eda_2026-12-03.md) – první průzkum dat
 - [reports/state_reconstruction_2026-12-03.md](reports/state_reconstruction_2026-12-03.md) – rekonstrukce stavu hry, baseline model WP a první WPA
+- [reports/crossfit_2026-12-03.md](reports/crossfit_2026-12-03.md) – **hlavní výsledky**: cross-fitting na 264k zápasech, WPA všech předmětů, srovnání s deadlock-api
+- [reports/wpa_items.csv](reports/wpa_items.csv) – WPA všech předmětů s 95% intervaly
 
 ## Spuštění
 
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt        # Windows (Linux/mac: .venv/bin/pip)
+
+# hlavní pipeline (~1–2 h stahování, ~10 min stavy, ~17 min model)
+python scripts/ingest_sample.py --since 2026-11-26T17:22:00Z --every 3 --out data/raw   # každý 3. hodinový soubor
+python scripts/build_states.py "data/raw/*.parquet"   # stav hry pro nákupy + tréninkové vzorky (po souborech)
+python scripts/validate_states.py                      # kontroly rekonstrukce (poslední zpracovaný soubor)
+python scripts/crossfit_wpa.py                         # 5-fold model WP, kalibrace, WPA -> reports/wpa_items.csv
+python scripts/compare_deadlock_api.py                 # srovnání s /v1/analytics/item-wpa-stats
+
+# rychlý vzorek / starší kroky
 python scripts/ingest_sample.py --since 2026-11-30T15:24:00Z --files 2 --out data/sample.parquet
 python scripts/build_purchases.py data/sample.parquet data/purchases_raw.parquet
 python scripts/eda_quick_wpa.py data/sample.parquet data/purchases_raw.parquet
-python scripts/build_states.py data/sample.parquet     # stav hry pro nákupy + tréninkové vzorky
-python scripts/validate_states.py
-python scripts/baseline_wpa.py                         # baseline model WP + WPA předmětů
+python scripts/baseline_wpa.py                         # baseline 80/20
 ```
 
 Data: veřejné datové jezero [deadlock-api](https://deadlock-api.com/data-dumps) (DuckDB nad parquet přes HTTP).

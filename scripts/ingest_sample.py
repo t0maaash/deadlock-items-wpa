@@ -35,36 +35,54 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", required=True, help="ISO čas UTC, např. 2026-11-30T15:24:00Z")
     ap.add_argument("--files", type=int, default=2, help="kolik nejnovějších base souborů použít")
-    ap.add_argument("--out", default="data/sample.parquet")
+    ap.add_argument("--every", type=int, default=0,
+                    help="místo nejnovějších --files vezmi každý N-tý soubor přes celé období (rovnoměrně v čase)")
+    ap.add_argument("--out", default="data/sample.parquet",
+                    help="výstupní soubor; s --every adresář, kam se uloží jeden parquet na zdrojový soubor")
     args = ap.parse_args()
 
     since = int(dt.datetime.fromisoformat(args.since.replace("Z", "+00:00")).timestamp())
-    files = [f for f in lake.table_files("match_player") if f["kind"] == "base" and f["min_start_time"] >= since]
-    files.sort(key=lambda f: f["max_start_time"], reverse=True)
-    print(f"souborů po {args.since}: {len(files)}; řádků celkem: {sum(f['rows'] for f in files):,}")
-    files = files[: args.files]
-    for f in files:
-        print(" -", f["key"], f"{f['rows']:,} řádků")
+    files = [f for f in lake.table_files("match_player") if f["kind"] == "base" and f["max_start_time"] >= since]
+    print(f"base souborů od {args.since}: {len(files)}; řádků celkem: {sum(f['rows'] for f in files):,}")
+    if args.every:
+        files.sort(key=lambda f: f["min_start_time"])
+        files = files[:: args.every]
+        outs = [pathlib.Path(args.out) / (pathlib.Path(f["key"]).parent.name + "_" + pathlib.Path(f["key"]).name)
+                for f in files]
+    else:
+        files.sort(key=lambda f: f["max_start_time"], reverse=True)
+        files = files[: args.files]
+        outs = [pathlib.Path(args.out)]
 
     con = lake.connect()
-    lake.create_views(con, files)
-    out = pathlib.Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    con.execute(
-        f"""
-        COPY (
-            SELECT {', '.join(COLUMNS)}
-            FROM match_player
-            WHERE game_mode = 'Normal'
-              AND match_mode IN ('Ranked', 'Unranked')
-              AND match_outcome = 'TeamWin'
-              AND epoch(start_time) >= {since}
-        ) TO '{out.as_posix()}' (FORMAT parquet, COMPRESSION zstd)
-        """
-    )
-    n = con.execute(f"SELECT count(*), count(DISTINCT match_id) FROM '{out.as_posix()}'").fetchone()
-    print(f"hotovo za {time.time() - t0:.0f} s: {n[0]:,} řádků (hráčů), {n[1]:,} zápasů -> {out}")
+    groups = [(files, outs[0])] if not args.every else [([f], o) for f, o in zip(files, outs)]
+    for i, (fs, out) in enumerate(groups, 1):
+        if out.exists():
+            print(f"[{i}/{len(groups)}] {out.name} už existuje, přeskakuji")
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        lake.create_views(con, fs)
+        tmp = out.with_suffix(".tmp")
+        # Duplicitní řádky (match_id, account_id) -> nejnovější created_at.
+        con.execute(
+            f"""
+            COPY (
+                SELECT {', '.join(COLUMNS)}
+                FROM match_player
+                WHERE game_mode = 'Normal'
+                  AND match_mode IN ('Ranked', 'Unranked')
+                  AND match_outcome = 'TeamWin'
+                  AND epoch(start_time) >= {since}
+                QUALIFY row_number() OVER (PARTITION BY match_id, account_id ORDER BY created_at DESC) = 1
+            ) TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)
+            """
+        )
+        tmp.replace(out)
+        print(f"[{i}/{len(groups)}] {out.name} ({time.time() - t0:.0f} s)")
+    pattern = (pathlib.Path(args.out) / "*.parquet").as_posix() if args.every else outs[0].as_posix()
+    n = con.execute(f"SELECT count(*), count(DISTINCT match_id) FROM '{pattern}'").fetchall()[0]
+    print(f"hotovo za {time.time() - t0:.0f} s: {n[0]:,} řádků (hráčů), {n[1]:,} zápasů -> {pattern}")
 
 
 if __name__ == "__main__":

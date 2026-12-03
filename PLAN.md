@@ -4,6 +4,14 @@ Cíl: pochopit, jak Jalovaara (2024) a coachless.gg počítají „skutečný“
 
 ---
 
+## Stav (2026-12-03)
+
+- [x] Fáze 2 – data (264k zápasů od patche 2026-11-26), rekonstrukce stavu, validace
+- [x] Fáze 3 – model WP (HGB, 5-fold cross-fitting, ECE 0,19 %)
+- [x] Fáze 4 – WPA varianta B pro všechny předměty, cluster-robustní SE → [reports/crossfit_2026-12-03.md](reports/crossfit_2026-12-03.md)
+- [~] Fáze 5 – srovnání s deadlock-api hotovo (Spearman 0,76); chybí placebo test, WPA po hrdinech
+- [ ] Fáze 6 – prezentace
+
 ## Fáze 0 – Co už víme
 
 **Metoda (Jalovaara 2024, `tjal24a_public.pdf`, kap. 4–5):**

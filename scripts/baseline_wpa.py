@@ -1,6 +1,6 @@
 """Baseline: model WP z rekonstruovaného stavu + WPA předmětů (náhled fáze 3–4).
 
-- Model: HistGradientBoostingClassifier na data/train_states.parquet, split podle zápasů (80/20).
+- Model: HistGradientBoostingClassifier na data/states/train/*.parquet, split podle zápasů (80/20).
 - Hodnocení: accuracy a ECE (M = 20 košů) celkově a po časových pásmech, jako Jalovaara 2024.
 - WPA: pro každý nákup pre_wp = model(stav v t−1 z pohledu kupujícího); WPA = WR − mean(pre_wp).
   Nákupy se hodnotí jen ze zápasů testovací sady (model je neviděl).
@@ -42,7 +42,7 @@ def ece(p: np.ndarray, y: np.ndarray, m: int = 20) -> float:
 
 def main() -> None:
     con = duckdb.connect()
-    tr = add_derived(con.sql("SELECT * FROM 'data/train_states.parquet'").df())
+    tr = add_derived(con.sql("SELECT * FROM 'data/states/train/*.parquet'").df())
     matches = tr["match_id"].unique()
     rng = np.random.default_rng(42)
     test_matches = set(rng.choice(matches, size=len(matches) // 5, replace=False))
@@ -63,7 +63,7 @@ def main() -> None:
                   f"ECE {ece(p[msk], y[msk]) * 100:.2f} %")
 
     # WPA na nákupech z testovacích zápasů
-    pu = con.sql("SELECT * FROM 'data/purchase_states.parquet'").df()
+    pu = con.sql("SELECT * FROM 'data/states/purchase/*.parquet'").df()
     pu = add_derived(pu[pu["match_id"].isin(test_matches)].copy())
     pu["pre_wp"] = model.predict_proba(pu[FEATURES])[:, 1]
     g = (pu.groupby(["tier", "name"])
