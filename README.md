@@ -12,7 +12,8 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 - [reports/eda_2026-12-03.md](reports/eda_2026-12-03.md) – první průzkum dat
 - [reports/state_reconstruction_2026-12-03.md](reports/state_reconstruction_2026-12-03.md) – rekonstrukce stavu hry, baseline model WP a první WPA
 - [reports/crossfit_2026-12-03.md](reports/crossfit_2026-12-03.md) – **hlavní výsledky**: cross-fitting na 264k zápasech, WPA všech předmětů, srovnání s deadlock-api
-- [reports/wpa_items.csv](reports/wpa_items.csv) – WPA všech předmětů s 95% intervaly
+- [reports/hero_wpa_2026-12-03.md](reports/hero_wpa_2026-12-03.md) – **WPA po hrdinech** (shrinkage) a korekce o offset hrdiny (shoda s deadlock-api Spearman 0,90)
+- [reports/wpa_items_hero_adjusted.csv](reports/wpa_items_hero_adjusted.csv) – doporučené celkové WPA předmětů (očištěné o hrdiny), [reports/hero_wpa.csv](reports/hero_wpa.csv) – WPA hrdina × předmět
 
 ## Spuštění
 
@@ -26,6 +27,8 @@ python scripts/build_states.py "data/raw/*.parquet"   # stav hry pro nákupy + t
 python scripts/validate_states.py                      # kontroly rekonstrukce (poslední zpracovaný soubor)
 python scripts/crossfit_wpa.py                         # 5-fold model WP, kalibrace, WPA -> reports/wpa_items.csv
 python scripts/compare_deadlock_api.py                 # srovnání s /v1/analytics/item-wpa-stats
+python scripts/hero_wpa.py                              # WPA po hrdinech + celkové WPA očištěné o hrdiny
+python scripts/compare_deadlock_api.py --ours reports/wpa_items_hero_adjusted.csv --suffix _hero_adjusted
 
 # rychlý vzorek / starší kroky
 python scripts/ingest_sample.py --since 2026-11-30T15:24:00Z --files 2 --out data/sample.parquet
