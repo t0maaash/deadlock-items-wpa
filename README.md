@@ -10,6 +10,7 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 
 - [PLAN.md](PLAN.md) – celkový plán (fáze 0–6)
 - [reports/eda_2026-12-03.md](reports/eda_2026-12-03.md) – první průzkum dat
+- [reports/state_reconstruction_2026-12-03.md](reports/state_reconstruction_2026-12-03.md) – rekonstrukce stavu hry, baseline model WP a první WPA
 
 ## Spuštění
 
@@ -19,6 +20,9 @@ python -m venv .venv
 python scripts/ingest_sample.py --since 2026-11-30T15:24:00Z --files 2 --out data/sample.parquet
 python scripts/build_purchases.py data/sample.parquet data/purchases_raw.parquet
 python scripts/eda_quick_wpa.py data/sample.parquet data/purchases_raw.parquet
+python scripts/build_states.py data/sample.parquet     # stav hry pro nákupy + tréninkové vzorky
+python scripts/validate_states.py
+python scripts/baseline_wpa.py                         # baseline model WP + WPA předmětů
 ```
 
 Data: veřejné datové jezero [deadlock-api](https://deadlock-api.com/data-dumps) (DuckDB nad parquet přes HTTP).
