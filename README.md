@@ -8,6 +8,7 @@ na které staví coachless.gg (League of Legends):
 WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy WP)
 ```
 
+- **Prezentace:** interaktivní stránka (soukromý artefakt na claude.ai) – zdroj v [dashboard/index.html](dashboard/index.html), data z `scripts/export_dashboard.py`
 - [PLAN.md](PLAN.md) – celkový plán (fáze 0–6)
 - [reports/eda_2026-12-03.md](reports/eda_2026-12-03.md) – první průzkum dat
 - [reports/state_reconstruction_2026-12-03.md](reports/state_reconstruction_2026-12-03.md) – rekonstrukce stavu hry, baseline model WP a první WPA
@@ -33,6 +34,7 @@ python scripts/placebo_wpa.py                           # placebo testy (zkresle
 python scripts/skill_wpa.py                             # vliv skillu hráče mimo model
 python scripts/hero_wpa.py                              # WPA po hrdinech + celkové WPA očištěné o hrdiny
 python scripts/compare_deadlock_api.py --ours reports/wpa_items_hero_adjusted.csv --suffix _hero_adjusted
+python scripts/export_dashboard.py                      # data pro prezentační stránku -> data/dashboard/*.json
 
 # rychlý vzorek / starší kroky
 python scripts/ingest_sample.py --since 2026-11-30T15:24:00Z --files 2 --out data/sample.parquet

@@ -1,0 +1,376 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .wp { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .wp h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; line-height: 1.2; }
+  .wp h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+  .wp p { margin: 0; line-height: 1.5; }
+  .wp-lede { font-size: var(--cds-font-size-body); max-width: 72ch; }
+  .wp-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .wp-num { font-variant-numeric: tabular-nums; }
+  .wp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+  .wp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .wp-kpi-l { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .wp-kpi-v { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); min-height: 1.2em; }
+  .wp-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; margin: var(--cds-gap-sm) 0 var(--cds-gap-md); }
+  .wp-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+  .wp-seg button { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 12px; border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+  .wp-seg button + button { border-left: 1px solid var(--color-border-line); }
+  .wp-seg button.is-on { background: var(--color-fg); color: var(--color-bg); }
+  .wp-tablewrap { overflow-x: auto; min-height: 240px; }
+  .wp-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .wp-table th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .wp-table td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .wp-table th:first-child, .wp-table td:first-child { text-align: left; }
+  .wp-table td.wp-item { white-space: normal; min-width: 130px; }
+  .wp-slot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .wp-barcell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .wp-barcell svg { flex: none; }
+  .wp-pos { color: var(--color-ok); }
+  .wp-neg { color: var(--color-bad); }
+  .wp-chart { position: relative; min-height: 320px; }
+  .wp-chart svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .wp-chart .domain, .wp-chart .tick line { stroke: var(--cds-chart-axis); }
+  .wp-chart .wp-grid line { stroke: var(--cds-chart-grid); }
+  .wp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 10px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; }
+  .wp-tip b { font-weight: var(--cds-font-weight-medium); }
+  .wp-tip span { color: var(--cds-text-secondary); }
+  .wp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-lg); align-items: start; }
+  .wp-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .wp details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .wp details p, .wp details ul { margin: var(--cds-gap-sm) 0 0; line-height: 1.5; max-width: 78ch; }
+  .wp code { font-size: 0.95em; }
+  .wp-empty { color: var(--color-fg-muted); padding: var(--cds-pad-md) 0; }
+</style>
+
+<div class="wp">
+  <header id="intro">
+    <h1>Deadlock: které předměty skutečně vyhrávají zápasy</h1>
+    <p class="wp-lede" data-read lang="cs" style="margin-top: var(--cds-gap-sm)">
+      Win rate předmětu hlavně říká, v jak vyhrané hře se kupuje. <b>WPA</b> (Win Probability Added) od něj odečte šanci na výhru těsně před nákupem.
+      Největší přínos v tieru 4 má <b data-draw="lead4-name" data-source="leaders" data-field="name" data-where="tier=4">—</b>
+      (<b class="wp-num" data-draw="lead4-wpa" data-source="leaders" data-field="wpa" data-where="tier=4">—</b> pb), v tieru 3
+      <b data-draw="lead3-name" data-source="leaders" data-field="name" data-where="tier=3">—</b>
+      (<b class="wp-num" data-draw="lead3-wpa" data-source="leaders" data-field="wpa" data-where="tier=3">—</b> pb).
+      V tieru 4 přitom pořadí podle win rate s přínosem předmětu téměř nesouvisí (ρ =
+      <b class="wp-num" data-draw="rho4" data-source="wrcorr" data-field="rho_wpa" data-where="tier=4">—</b>).
+    </p>
+  </header>
+
+  <section id="souhrn" class="wp-kpis" aria-label="Souhrn">
+    <div class="wp-card"><div class="wp-kpi-l">Zápasů od patche 26. 11.</div><div class="wp-kpi-v" data-draw="kpi-matches" data-source="summary" data-field="value" data-where="key=matches">—</div></div>
+    <div class="wp-card"><div class="wp-kpi-l">Nákupů předmětů</div><div class="wp-kpi-v" data-draw="kpi-purchases" data-source="summary" data-field="value" data-where="key=purchases">—</div></div>
+    <div class="wp-card"><div class="wp-kpi-l">Předmětů s WPA významně ≠ 0</div><div class="wp-kpi-v"><span data-draw="kpi-sig" data-source="summary" data-field="value" data-where="key=significant">—</span> <span class="wp-muted">z <span data-draw="kpi-items" data-source="summary" data-field="value" data-where="key=items">—</span></span></div></div>
+    <div class="wp-card"><div class="wp-kpi-l">Shoda s deadlock-api (Spearman)</div><div class="wp-kpi-v" data-draw="kpi-spearman" data-source="summary" data-field="value" data-where="key=spearman">—</div></div>
+  </section>
+
+  <section id="zebricek">
+    <h2>Žebříček předmětů</h2>
+    <p class="wp-muted">WPA v procentních bodech: o kolik vyhrávají kupující častěji, než odpovídá jejich šanci na výhru těsně před nákupem. Úsečka je 95% interval. Bez filtru hrdiny jde o průměr přes všechny hrdiny; s hrdinou je WPA přitažené k celkovému průměru předmětu (méně nákupů = silněji) a sloupec „vs. tier“ ukazuje, o kolik je předmět lepší než průměrná jiná volba stejného tieru na tomto hrdinovi.</p>
+    <div class="wp-controls">
+      <div class="wp-seg" role="group" aria-label="Tier">
+        <button type="button" data-tier="1">Tier 1</button><button type="button" data-tier="2">Tier 2</button><button type="button" data-tier="3">Tier 3</button><button type="button" class="is-on" data-tier="4">Tier 4</button>
+      </div>
+      <select class="dash-select" data-draw="hero-select" aria-label="Hrdina" data-source="hero_items"></select>
+      <select class="dash-select" id="wp-sort" aria-label="Řazení">
+        <option value="wpa">Řadit podle WPA</option>
+        <option value="buys">Řadit podle nákupů</option>
+        <option value="win_rate">Řadit podle win rate</option>
+      </select>
+    </div>
+    <div class="wp-legend"><span><span class="wp-slot" style="background: #d08a2e"></span>zbraně</span><span><span class="wp-slot" style="background: #5aa04a"></span>vitalita</span><span><span class="wp-slot" style="background: #9a64d0"></span>spirit</span></div>
+    <div class="wp-tablewrap dash-skeleton" data-draw="table"></div>
+  </section>
+
+  <section id="winrate">
+    <h2>Proč nestačí win rate</h2>
+    <p class="wp-muted">Každý bod je předmět ze zvoleného tieru. Kdyby win rate měřil přínos, ležely by body na šikmé čáře. Předměty vpravo dole mají vysoký win rate jen proto, že se kupují ve vyhraných hrách.</p>
+    <div class="wp-two" style="margin-top: var(--cds-gap-md)">
+      <div class="wp-chart dash-skeleton" data-draw="scatter" data-source="items"></div>
+      <div>
+        <p class="wp-muted" style="margin-bottom: var(--cds-gap-sm)">Spearmanova korelace pořadí předmětů podle win rate s pre-buy WP (situace při nákupu) a s WPA (přínos):</p>
+        <div class="wp-tablewrap dash-skeleton" style="min-height: 120px" data-draw="corr"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="spolehlivost">
+    <h2>Je model spolehlivý?</h2>
+    <div class="wp-two">
+      <div>
+        <p class="wp-muted">Kalibrace modelu pravděpodobnosti výhry na stavech hry, které při trénování neviděl. Body na diagonále = předpověď 70 % opravdu vyhraje v 70 % případů.</p>
+        <div class="wp-chart dash-skeleton" data-draw="reliability" data-source="reliability"></div>
+      </div>
+      <div>
+        <p class="wp-muted" style="margin-bottom: var(--cds-gap-sm)">Testy možných zkreslení WPA.</p>
+        <div class="wp-tablewrap dash-skeleton" style="min-height: 160px" data-draw="validation"></div>
+      </div>
+    </div>
+  </section>
+
+  <details id="metodika">
+    <summary>Co je WPA a jak se počítá</summary>
+    <p data-read lang="cs">Hráč, který si koupí drahý předmět, už obvykle vyhrává: má víc soulů. Win rate předmětu proto měří hlavně to, kdy se kupuje. WPA tento výběr odečte: pro každý nákup model odhadne pravděpodobnost výhry týmu kupujícího těsně před nákupem (pre-buy WP) a WPA je rozdíl skutečného win rate a průměrné pre-buy WP.</p>
+    <ul data-read lang="cs">
+      <li><b>Model:</b> gradient boosting na rekonstruovaném stavu hry (čas, net worth interpolovaný mezi snímky, hodnota předmětů, killy, mrtví hráči, mid boss, objektivy, průměrný badge) a složení obou týmů. Trénuje se 5× na jiných zápasech (cross-fitting), takže každý nákup hodnotí model, který jeho zápas neviděl.</li>
+      <li><b>Metodika</b> podle P. Jalovaara (Aalto, 2024), na které staví coachless.gg pro League of Legends.</li>
+      <li><b>Data:</b> veřejné datové jezero deadlock-api, Normal mód, Ranked i Unranked, každý třetí hodinový soubor od patche 26. 11. 2026.</li>
+      <li><b>Hrdinové:</b> WPA na hrdinovi je odečtené o průměrnou odchylku modelu u hrdiny a přitažené k celkovému WPA předmětu (empirický Bayes).</li>
+      <li><b>Pozor:</b> WPA měří přínos rozhodnutí koupit předmět v dané situaci, ne izolovaný efekt jeho statistik. Synergie s ostatními předměty zatím nejsou modelované.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+  dash.calc('leaders', {
+    inputs: ['items'],
+    title: 'Nejlepší předmět v tieru',
+    description: 'Předmět s nejvyšším WPA v každém tieru.',
+    fn: (items) => [1, 2, 3, 4].map((t) => {
+      const best = items.filter((r) => +r.tier === t).sort((a, b) => b.wpa - a.wpa)[0];
+      return best ? {tier: t, name: best.name, wpa: best.wpa} : null;
+    }).filter(Boolean),
+  });
+
+  dash.calc('wrcorr', {
+    inputs: ['items'],
+    title: 'Win rate vs. pre-buy WP a WPA',
+    description: 'Spearmanova korelace pořadí předmětů podle win rate s pre-buy WP a s WPA, po tierech.',
+    fn: (items) => {
+      const rank = (v) => {
+        const idx = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]);
+        const r = new Array(v.length);
+        for (let i = 0; i < idx.length;) {
+          let j = i;
+          while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
+          for (let k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2;
+          i = j + 1;
+        }
+        return r;
+      };
+      const pearson = (a, b) => {
+        const n = a.length, ma = a.reduce((s, x) => s + x, 0) / n, mb = b.reduce((s, x) => s + x, 0) / n;
+        let sab = 0, saa = 0, sbb = 0;
+        for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
+        return sab / Math.sqrt(saa * sbb);
+      };
+      return [1, 2, 3, 4].map((t) => {
+        const d = items.filter((r) => +r.tier === t);
+        const wr = rank(d.map((r) => +r.win_rate));
+        return {tier: t, items: d.length,
+                rho_pre: Math.round(pearson(wr, rank(d.map((r) => +r.pre_buy_wp))) * 100) / 100,
+                rho_wpa: Math.round(pearson(wr, rank(d.map((r) => +r.wpa))) * 100) / 100};
+      });
+    },
+  });
+
+  window.wpFmt = (() => {
+    const L = d3.formatLocale({decimal: ',', thousands: ' ', grouping: [3], currency: ['', '']});
+    return {int: L.format(',d'), f1: L.format('.1f'), f2: L.format('.2f'), s2: L.format('+.2f'),
+            mil: (v) => L.format('.1f')(v / 1e6) + ' mil.'};
+  })();
+  window.wpState = window.wpState || {tier: 4, hero: '', sort: 'wpa'};
+  window.wpSlot = {weapon: '#d08a2e', vitality: '#5aa04a', spirit: '#9a64d0'};
+
+  // text drawings
+  const wpText = (name, src, where, fmt) => dash.draw(name, (el) => {
+    const d = dash.data(src);
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const r = d.data.find(where);
+    el.textContent = r ? fmt(r) : '—';
+  });
+  const F = window.wpFmt;
+  wpText('lead4-name', 'leaders', (r) => +r.tier === 4, (r) => r.name);
+  wpText('lead4-wpa', 'leaders', (r) => +r.tier === 4, (r) => F.s2(r.wpa));
+  wpText('lead3-name', 'leaders', (r) => +r.tier === 3, (r) => r.name);
+  wpText('lead3-wpa', 'leaders', (r) => +r.tier === 3, (r) => F.s2(r.wpa));
+  wpText('rho4', 'wrcorr', (r) => +r.tier === 4, (r) => F.f2(r.rho_wpa));
+  wpText('kpi-matches', 'summary', (r) => r.key === 'matches', (r) => F.int(r.value));
+  wpText('kpi-purchases', 'summary', (r) => r.key === 'purchases', (r) => F.mil(r.value));
+  wpText('kpi-sig', 'summary', (r) => r.key === 'significant', (r) => F.int(r.value));
+  wpText('kpi-items', 'summary', (r) => r.key === 'items', (r) => F.int(r.value));
+  wpText('kpi-spearman', 'summary', (r) => r.key === 'spearman', (r) => F.f2(r.value));
+
+  // controls
+  document.querySelectorAll('.wp-seg button[data-tier]').forEach((b) => {
+    b.addEventListener('click', () => {
+      window.wpState.tier = +b.dataset.tier;
+      document.querySelectorAll('.wp-seg button[data-tier]').forEach((o) => o.classList.toggle('is-on', o === b));
+      dash.draw('table'); dash.draw('scatter');
+    });
+  });
+  document.querySelectorAll('#wp-sort').forEach((s) => s.addEventListener('change', () => {
+    window.wpState.sort = s.value; dash.draw('table');
+  }));
+
+  dash.draw('hero-select', (sel) => {
+    const d = dash.data('hero_items');
+    const heroes = d.status === 'ok' ? [...new Set(d.data.map((r) => r.hero))].sort((a, b) => a.localeCompare(b, 'cs')) : [];
+    sel.replaceChildren(new Option('Všichni hrdinové', ''), ...heroes.map((h) => new Option(h, h)));
+    sel.value = window.wpState.hero;
+    sel.onchange = () => { window.wpState.hero = sel.value; dash.draw('table'); };
+  });
+
+  const wpBar = (lo, v, hi, x, w) => {
+    const s = d3.create('svg').attr('width', w).attr('height', 14).attr('aria-hidden', 'true');
+    s.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', 14).style('stroke', 'var(--cds-chart-reference)');
+    if (lo != null && hi != null) s.append('line').attr('x1', x(lo)).attr('x2', x(hi)).attr('y1', 7).attr('y2', 7).style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 2);
+    s.append('rect').attr('x', Math.min(x(0), x(v))).attr('width', Math.max(1, Math.abs(x(v) - x(0)))).attr('y', 4).attr('height', 6)
+      .style('fill', v >= 0 ? 'var(--color-ok)' : 'var(--color-bad)');
+    return s.node();
+  };
+
+  dash.draw('table', (el) => {
+    const S = window.wpState, F = window.wpFmt;
+    const src = S.hero ? 'hero_items' : 'items';
+    const d = dash.data(src);
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok') {
+      const p = document.createElement('p'); p.className = 'wp-empty';
+      p.textContent = d.status === 'error' ? 'Tabulku se nepodařilo načíst.' : '—';
+      el.replaceChildren(p); return;
+    }
+    const slots = {};
+    if (S.hero) { const it = dash.data('items'); (it.data || []).forEach((r) => { slots[r.name] = r.slot; }); }
+    let rows = d.data.filter((r) => +r.tier === S.tier && (!S.hero || r.hero === S.hero));
+    const key = S.hero ? 'wpa_shrunk' : 'wpa';
+    const sk = S.sort === 'wpa' ? key : S.sort;
+    rows = rows.slice().sort((a, b) => b[sk] - a[sk]);
+    if (!rows.length) {
+      const p = document.createElement('p'); p.className = 'wp-empty';
+      p.textContent = 'Pro tuto kombinaci není dost nákupů (alespoň 300).';
+      el.replaceChildren(p); return;
+    }
+    const ext = d3.max(rows, (r) => Math.max(Math.abs(r[key]), S.hero ? 0 : Math.abs(r.wpa_low), S.hero ? 0 : Math.abs(r.wpa_high))) || 1;
+    const bw = el.clientWidth < 560 ? 70 : 120;
+    const x = d3.scaleLinear().domain([-ext, ext]).range([2, bw - 2]);
+    const cols = S.hero
+      ? [['name', 'Předmět'], ['wpa_shrunk', 'WPA na hrdinovi'], ['wpa_rel', 'vs. tier'], ['buys', 'Nákupy'], ['pick_rate', 'Pick rate'], ['pre_buy_wp', 'Pre-buy WP'], ['win_rate', 'Win rate']]
+      : [['name', 'Předmět'], ['wpa', 'WPA'], ['buys', 'Nákupy'], ['pick_rate', 'Pick rate'], ['pre_buy_wp', 'Pre-buy WP'], ['win_rate', 'Win rate']];
+    const t = d3.create('table').attr('class', 'wp-table').attr('data-source', src).attr('data-row-key', S.hero ? 'hero,name' : 'name');
+    t.append('thead').append('tr').selectAll('th').data(cols).join('th').attr('data-field', (c) => c[0]).text((c) => c[1]);
+    const tr = t.append('tbody').selectAll('tr').data(rows).join('tr')
+      .attr('data-key', (r) => S.hero ? encodeURIComponent(r.hero) + ',' + encodeURIComponent(r.name) : encodeURIComponent(r.name));
+    tr.each(function (r) {
+      const row = d3.select(this);
+      cols.forEach(([c]) => {
+        const td = row.append('td');
+        if (c === 'name') {
+          td.attr('class', 'wp-item');
+          td.append('span').attr('class', 'wp-slot').style('background', window.wpSlot[S.hero ? slots[r.name] : r.slot] || 'var(--cds-chart-muted)');
+          td.append('span').text(r.name);
+        } else if (c === 'wpa' || c === 'wpa_shrunk') {
+          const box = td.append('div').attr('class', 'wp-barcell');
+          box.append(() => wpBar(S.hero ? null : r.wpa_low, r[c], S.hero ? null : r.wpa_high, x, bw));
+          box.append('span').attr('class', r[c] >= 0 ? 'wp-pos' : 'wp-neg').text(F.s2(r[c]));
+          if (!S.hero) td.attr('title', `95% interval ${F.s2(r.wpa_low)} až ${F.s2(r.wpa_high)} pb`);
+        } else if (c === 'wpa_rel') {
+          td.attr('class', r[c] >= 0 ? 'wp-pos' : 'wp-neg').text(F.s2(r[c]));
+        } else if (c === 'buys') {
+          td.text(F.int(r[c]));
+        } else {
+          td.text(F.f1(r[c]) + ' %');
+        }
+      });
+    });
+    el.replaceChildren(t.node());
+  });
+
+  dash.draw('corr', (el) => {
+    const d = dash.data('wrcorr'), F = window.wpFmt;
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok' || !Array.isArray(d.data)) { el.textContent = d.status === 'error' ? 'Nepodařilo se načíst.' : '—'; return; }
+    const t = d3.create('table').attr('class', 'wp-table').attr('data-source', 'wrcorr').attr('data-row-key', 'tier');
+    t.append('thead').append('tr').selectAll('th').data([['tier', 'Tier'], ['rho_pre', 'WR ~ pre-buy WP'], ['rho_wpa', 'WR ~ WPA']])
+      .join('th').attr('data-field', (c) => c[0]).text((c) => c[1]);
+    const tr = t.append('tbody').selectAll('tr').data(d.data).join('tr');
+    tr.append('td').text((r) => r.tier);
+    tr.append('td').text((r) => F.f2(r.rho_pre));
+    tr.append('td').text((r) => F.f2(r.rho_wpa));
+    el.replaceChildren(t.node());
+  });
+
+  dash.draw('validation', (el) => {
+    const d = dash.data('validation'), F = window.wpFmt;
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Nepodařilo se načíst.' : '—'; return; }
+    const t = d3.create('table').attr('class', 'wp-table').attr('data-source', 'validation').attr('data-row-key', 'id');
+    t.append('thead').append('tr').selectAll('th').data([['test', 'Zdroj zkreslení'], ['metric', 'Ukazatel'], ['value', 'Hodnota']])
+      .join('th').attr('data-field', (c) => c[0]).text((c) => c[1]);
+    const tr = t.append('tbody').selectAll('tr').data(d.data).join('tr').attr('data-key', (r) => encodeURIComponent(r.id));
+    tr.append('td').style('white-space', 'normal').text((r) => r.test);
+    tr.append('td').style('white-space', 'normal').style('text-align', 'left').text((r) => r.metric);
+    tr.append('td').text((r) => (r.unit ? F.f2(r.value).replace(/,?0+$/, '').replace(/,$/, '') + ' ' + r.unit : F.f2(r.value)));
+    el.replaceChildren(t.node());
+  });
+
+  const wpChart = (el, h) => {
+    const W = Math.max(280, el.clientWidth);
+    const box = d3.create('div').style('position', 'relative');
+    const svg = box.append('svg').attr('width', W).attr('height', h).attr('role', 'img');
+    const tip = box.append('div').attr('class', 'wp-tip').style('display', 'none');
+    el.replaceChildren(box.node());
+    return {W, svg, tip};
+  };
+  const wpTipAt = (tip, el, ev, html) => {
+    tip.style('display', null).html('');
+    html.forEach(([b, s]) => { const line = tip.append('div'); if (b) line.append('b').text(b); if (s) line.append('span').text(s); });
+    const r = el.getBoundingClientRect(), tw = tip.node().offsetWidth;
+    let lx = ev.clientX - r.left + 12; if (lx + tw > r.width) lx = ev.clientX - r.left - tw - 12;
+    tip.style('left', Math.max(0, lx) + 'px').style('top', (ev.clientY - r.top - 10) + 'px');
+  };
+
+  dash.draw('scatter', (el) => {
+    const d = dash.data('items'), F = window.wpFmt, tier = window.wpState.tier;
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Graf se nepodařilo načíst.' : '—'; return; }
+    const rows = d.data.filter((r) => +r.tier === tier);
+    const {W, svg, tip} = wpChart(el, 340);
+    svg.attr('aria-label', `Win rate a WPA předmětů tieru ${tier}`);
+    const m = {t: 12, r: 16, b: 40, l: 48};
+    const x = d3.scaleLinear().domain(d3.extent(rows, (r) => +r.win_rate)).nice().range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain(d3.extent([...rows.map((r) => +r.wpa), 0])).nice().range([340 - m.b, m.t]);
+    svg.append('g').attr('class', 'wp-grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat('')).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${340 - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 90))).tickFormat((v) => F.f1(v)));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => F.f1(v)));
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '3 3');
+    svg.append('text').attr('x', W - m.r).attr('y', 340 - 6).attr('text-anchor', 'end').text('Win rate (%)');
+    svg.append('text').attr('transform', `translate(12,${(340 - m.b + m.t) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text('WPA (pb)');
+    svg.append('g').selectAll('circle').data(rows).join('circle')
+      .attr('cx', (r) => x(r.win_rate)).attr('cy', (r) => y(r.wpa)).attr('r', (r) => 3 + Math.sqrt(r.buys / 2e5) * 2)
+      .style('fill', (r) => window.wpSlot[r.slot] || dash.colors[0]).style('fill-opacity', 0.75)
+      .on('pointerenter pointermove', (ev, r) => wpTipAt(tip, el, ev, [[r.name, ''], ['', `Win rate ${F.f2(r.win_rate)} % · pre-buy WP ${F.f2(r.pre_buy_wp)} %`], ['', `WPA ${F.s2(r.wpa)} pb · ${F.int(r.buys)} nákupů`]]))
+      .on('pointerleave', () => tip.style('display', 'none'));
+    const sorted = rows.slice().sort((a, b) => b.wpa - a.wpa);
+    const lab = [...new Set([sorted[0], sorted[1], sorted[sorted.length - 1], sorted[sorted.length - 2], rows.slice().sort((a, b) => b.win_rate - a.win_rate)[0]])].filter(Boolean);
+    svg.append('g').selectAll('text').data(lab).join('text')
+      .attr('x', (r) => x(r.win_rate) + (x(r.win_rate) > W * 0.7 ? -7 : 7)).attr('y', (r) => y(r.wpa) + 4)
+      .attr('text-anchor', (r) => (x(r.win_rate) > W * 0.7 ? 'end' : 'start')).style('fill', 'var(--color-fg)').text((r) => r.name);
+  });
+
+  dash.draw('reliability', (el) => {
+    const d = dash.data('reliability'), F = window.wpFmt;
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Graf se nepodařilo načíst.' : '—'; return; }
+    const {W, svg, tip} = wpChart(el, 320);
+    svg.attr('aria-label', 'Předpovězená a skutečná pravděpodobnost výhry ve 20 koších');
+    const m = {t: 12, r: 16, b: 40, l: 44};
+    const s = Math.min(W - m.l - m.r, 320 - m.t - m.b);
+    const x = d3.scaleLinear().domain([0, 100]).range([m.l, m.l + s]);
+    const y = d3.scaleLinear().domain([0, 100]).range([m.t + s, m.t]);
+    svg.append('g').attr('class', 'wp-grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickSize(-s).tickFormat('')).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${m.t + s})`).call(d3.axisBottom(x).ticks(5));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5));
+    svg.append('line').attr('x1', x(0)).attr('y1', y(0)).attr('x2', x(100)).attr('y2', y(100)).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '3 3');
+    svg.append('text').attr('x', m.l + s).attr('y', m.t + s + 34).attr('text-anchor', 'end').text('Předpověď modelu (%)');
+    svg.append('text').attr('x', m.l + 6).attr('y', m.t + 4).attr('dominant-baseline', 'hanging').text('Skutečně vyhráno (%)');
+    svg.append('path').datum(d.data).attr('d', d3.line().x((r) => x(r.mean_p)).y((r) => y(r.win_rate)))
+      .style('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 2);
+    svg.append('g').selectAll('circle').data(d.data).join('circle')
+      .attr('cx', (r) => x(r.mean_p)).attr('cy', (r) => y(r.win_rate)).attr('r', 4).style('fill', dash.colors[0])
+      .on('pointerenter pointermove', (ev, r) => wpTipAt(tip, el, ev, [['', `Předpověď ${F.f1(r.mean_p)} %`], ['', `Skutečně ${F.f1(r.win_rate)} %`], ['', `${F.int(r.n)} stavů`]]))
+      .on('pointerleave', () => tip.style('display', 'none'));
+  });
+</script>
