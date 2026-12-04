@@ -18,6 +18,17 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 - [reports/skill_2026-12-04.md](reports/skill_2026-12-04.md) – vliv skillu hráče: neprojevuje se (matchmaking), ≤ 0,19 pb; souhrn validace
 - [reports/wpa_items_hero_adjusted.csv](reports/wpa_items_hero_adjusted.csv) – doporučené celkové WPA předmětů (očištěné o hrdiny), [reports/hero_wpa.csv](reports/hero_wpa.csv) – WPA hrdina × předmět
 
+## Automatický přepočet
+
+`scripts/update_pipeline.py` denně (naplánovaný úkol v aplikaci Claude, 5:00) zjistí ze Steam News nejnovější update hry,
+vybere okno dat od posledního updatu, po kterém je aspoň 200 tisíc zápasů, stáhne nové soubory z data lake, přepočítá
+celou pipeline, commitne reporty a připraví data stránky; úkol je pak nahraje na stránku. Stav je v `data/pipeline_state.json`.
+
+```bash
+python scripts/update_pipeline.py --dry-run     # jen ukáže okno a soubory
+python scripts/update_pipeline.py --push        # přepočet + commit/push reportů
+```
+
 ## Spuštění
 
 ```bash

@@ -55,10 +55,16 @@
       V tieru 4 přitom pořadí podle win rate s přínosem předmětu téměř nesouvisí (ρ =
       <b class="wp-num" data-draw="rho4" data-source="wrcorr" data-field="rho_wpa" data-where="tier=4">—</b>).
     </p>
+    <p class="wp-muted" data-read lang="cs" style="margin-top: var(--cds-gap-sm)">
+      Zápasy od updatu <span data-draw="win-title" data-source="summary" data-field="label" data-where="key=window">—</span>
+      (<span data-draw="win-date" data-source="summary" data-field="value" data-where="key=window">—</span>) do současnosti,
+      přepočítáno <span data-draw="computed" data-source="summary" data-field="value" data-where="key=computed">—</span>.
+      Stránka se po každém updatu hry přepočítá sama, jakmile je po něm dost zápasů.
+    </p>
   </header>
 
   <section id="souhrn" class="wp-kpis" aria-label="Souhrn">
-    <div class="wp-card"><div class="wp-kpi-l">Zápasů od patche 26. 11.</div><div class="wp-kpi-v" data-draw="kpi-matches" data-source="summary" data-field="value" data-where="key=matches">—</div></div>
+    <div class="wp-card"><div class="wp-kpi-l">Zápasů v analýze</div><div class="wp-kpi-v" data-draw="kpi-matches" data-source="summary" data-field="value" data-where="key=matches">—</div></div>
     <div class="wp-card"><div class="wp-kpi-l">Nákupů předmětů</div><div class="wp-kpi-v" data-draw="kpi-purchases" data-source="summary" data-field="value" data-where="key=purchases">—</div></div>
     <div class="wp-card"><div class="wp-kpi-l">Předmětů s WPA významně ≠ 0</div><div class="wp-kpi-v"><span data-draw="kpi-sig" data-source="summary" data-field="value" data-where="key=significant">—</span> <span class="wp-muted">z <span data-draw="kpi-items" data-source="summary" data-field="value" data-where="key=items">—</span></span></div></div>
     <div class="wp-card"><div class="wp-kpi-l">Shoda s deadlock-api (Spearman)</div><div class="wp-kpi-v" data-draw="kpi-spearman" data-source="summary" data-field="value" data-where="key=spearman">—</div></div>
@@ -114,7 +120,7 @@
     <ul data-read lang="cs">
       <li><b>Model:</b> gradient boosting na rekonstruovaném stavu hry (čas, net worth interpolovaný mezi snímky, hodnota předmětů, killy, mrtví hráči, mid boss, objektivy, průměrný badge) a složení obou týmů. Trénuje se 5× na jiných zápasech (cross-fitting), takže každý nákup hodnotí model, který jeho zápas neviděl.</li>
       <li><b>Metodika</b> podle P. Jalovaara (Aalto, 2024), na které staví coachless.gg pro League of Legends.</li>
-      <li><b>Data:</b> veřejné datové jezero deadlock-api, Normal mód, Ranked i Unranked, každý třetí hodinový soubor od patche 26. 11. 2026.</li>
+      <li><b>Data:</b> veřejné datové jezero deadlock-api, Normal mód, Ranked i Unranked. Analýza začíná posledním updatem hry, po kterém je k dispozici aspoň 200 tisíc zápasů (data lake skládá zápasy se zpožděním několika dnů), a kontroluje se denně.</li>
       <li><b>Hrdinové:</b> WPA na hrdinovi je odečtené o průměrnou odchylku modelu u hrdiny a přitažené k celkovému WPA předmětu (empirický Bayes).</li>
       <li><b>Pozor:</b> WPA měří přínos rozhodnutí koupit předmět v dané situaci, ne izolovaný efekt jeho statistik. Synergie s ostatními předměty zatím nejsou modelované.</li>
     </ul>
@@ -190,6 +196,10 @@
   wpText('kpi-sig', 'summary', (r) => r.key === 'significant', (r) => F.int(r.value));
   wpText('kpi-items', 'summary', (r) => r.key === 'items', (r) => F.int(r.value));
   wpText('kpi-spearman', 'summary', (r) => r.key === 'spearman', (r) => F.f2(r.value));
+  const wpDate = (sec) => new Date(sec * 1000).toLocaleDateString('cs-CZ', {day: 'numeric', month: 'numeric', year: 'numeric'});
+  wpText('win-title', 'summary', (r) => r.key === 'window', (r) => r.label);
+  wpText('win-date', 'summary', (r) => r.key === 'window', (r) => wpDate(r.value));
+  wpText('computed', 'summary', (r) => r.key === 'computed', (r) => wpDate(r.value));
 
   // controls
   document.querySelectorAll('.wp-seg button[data-tier]').forEach((b) => {

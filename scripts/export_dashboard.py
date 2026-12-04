@@ -7,13 +7,20 @@ Vstupy: reports/wpa_items.csv, reports/hero_wpa.csv, reports/reliability.csv, re
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import pathlib
+import time
 
 import duckdb
 import pandas as pd
 
 OUT = pathlib.Path("data/dashboard")
+STATE = pathlib.Path("data/pipeline_state.json")
+# okno dat: z update_pipeline.py, jinak ruční běh od updatu 26. 11. 2026
+WINDOW = (json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else
+          {"window_title": "Minor Update - 11-26-2026", "window_start": 1795713708, "every": 3,
+           "computed_at": None})
 CODE = pathlib.Path(__file__).read_text(encoding="utf-8")
 
 
@@ -21,8 +28,10 @@ def dump(name: str, df: pd.DataFrame, inputs: str, note: str) -> None:
     rows = json.loads(df.to_json(orient="records", force_ascii=False))
     meta = [{"label": "export_dashboard.py", "value": CODE, "type": "code", "lang": "python"},
             {"label": "Vstup", "value": inputs}, {"label": "Pozn.", "value": note},
-            {"label": "Data", "value": "deadlock-api data lake, match_player, každý 3. hodinový soubor od patche "
-                                       "2026-11-26 17:22 UTC, Normal mód, 264 342 zápasů"}]
+            {"label": "Data", "value": "deadlock-api data lake, match_player (base soubory, každý "
+                                       f"~{WINDOW['every']}.), zápasy od updatu {WINDOW['window_title']} "
+                                       f"({dt.datetime.fromtimestamp(WINDOW['window_start'], dt.timezone.utc):%Y-%m-%d %H:%M} UTC), "
+                                       "Normal mód, Ranked + Unranked"}]
     (OUT / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, ensure_ascii=False), encoding="utf-8")
     print(name, len(rows))
 
@@ -81,6 +90,8 @@ def main() -> None:
         {"key": "significant", "label": "Významně ≠ 0", "value": int(w["significant"].sum())},
         {"key": "accuracy", "label": "Přesnost modelu WP (%)", "value": round(acc * 100, 1)},
         {"key": "spearman", "label": "Shoda s deadlock-api (Spearman)", "value": float(cmp_raw.loc["vše", "spearman"])},
+        {"key": "window", "label": WINDOW["window_title"], "value": WINDOW["window_start"]},
+        {"key": "computed", "label": "Přepočítáno", "value": WINDOW.get("computed_at") or int(pathlib.Path("reports/wpa_items.csv").stat().st_mtime)},
     ])
     dump("summary", summary, "reports/*.csv", "souhrnná čísla projektu; přesnost = out-of-fold, vážená přes časová pásma")
 
