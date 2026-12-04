@@ -9,8 +9,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 1,High-Velocity Rounds,weapon,724032.0,255130,50.43,50.22,0.21,0.05,5.2,0.11,0.31,True
 1,Extra Health,vitality,624800.0,247241,50.78,50.58,0.2,0.05,10.0,0.1,0.3,True
 1,Spirit Strike,spirit,457168.0,232354,49.18,49.02,0.16,0.06,8.0,0.04,0.28,True
-1,Extra Spirit,spirit,1535927.0,264296,50.6,50.45,0.15,0.03,7.1,0.09,0.21,True
 1,Extra Charge,spirit,1058711.0,263299,50.35,50.2,0.15,0.04,7.8,0.07,0.23,True
+1,Extra Spirit,spirit,1535927.0,264296,50.6,50.45,0.15,0.03,7.1,0.09,0.21,True
 1,Restorative Shot,weapon,638092.0,250849,48.91,48.87,0.04,0.05,2.6,-0.06,0.14,False
 1,Extended Magazine,weapon,502228.0,234709,50.69,50.85,-0.17,0.06,7.9,-0.29,-0.05,True
 1,Rapid Rounds,weapon,615687.0,249524,50.0,50.28,-0.28,0.05,8.5,-0.38,-0.18,True
@@ -39,8 +39,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 2,Stalker,weapon,428077.0,229121,49.92,49.46,0.46,0.06,7.9,0.34,0.58,True
 2,Debuff Reducer,vitality,272842.0,162630,51.52,51.17,0.35,0.07,27.1,0.21,0.49,True
 2,Duration Extender,spirit,514729.0,235379,52.14,51.82,0.32,0.05,19.0,0.22,0.42,True
-2,Opening Rounds,weapon,585816.0,244905,50.82,50.52,0.31,0.05,7.9,0.21,0.41,True
 2,Fleetfoot,weapon,265795.0,175120,52.29,51.98,0.31,0.08,16.7,0.15,0.47,True
+2,Opening Rounds,weapon,585816.0,244905,50.82,50.52,0.31,0.05,7.9,0.21,0.41,True
 2,Weakening Headshot,weapon,139670.0,111269,51.28,51.02,0.26,0.11,20.2,0.04,0.48,True
 2,Improved Spirit,spirit,1515049.0,264139,50.38,50.18,0.2,0.03,12.8,0.14,0.26,True
 2,Quicksilver Reload,spirit,532598.0,241369,49.51,49.39,0.12,0.06,11.4,0.0,0.24,False
@@ -61,8 +61,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 2,Bullet Lifesteal,vitality,402861.0,215930,51.24,51.56,-0.32,0.06,18.7,-0.44,-0.2,True
 2,Active Reload,weapon,132863.0,115245,52.55,53.02,-0.47,0.12,10.7,-0.71,-0.23,True
 2,Return Fire,vitality,25194.0,23752,45.08,45.78,-0.7,0.25,20.5,-1.19,-0.21,True
-2,Spirit Sap,spirit,33266.0,31484,47.62,48.37,-0.75,0.22,20.0,-1.18,-0.32,True
 2,Intensifying Magazine,weapon,103287.0,86933,48.97,49.72,-0.75,0.13,11.4,-1.0,-0.5,True
+2,Spirit Sap,spirit,33266.0,31484,47.62,48.37,-0.75,0.22,20.0,-1.18,-0.32,True
 2,Slowing Hex,spirit,263732.0,167079,48.71,49.47,-0.76,0.08,17.4,-0.92,-0.6,True
 2,Kinetic Dash,weapon,121975.0,101102,48.85,50.19,-1.34,0.12,12.3,-1.58,-1.1,True
 3,Torment Pulse,spirit,426574.0,222753,52.24,50.47,1.77,0.06,18.5,1.65,1.89,True
@@ -79,8 +79,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 3,Fortitude,vitality,554055.0,238825,51.52,51.07,0.45,0.05,17.7,0.35,0.55,True
 3,Hunter's Aura,weapon,295999.0,190585,51.34,50.91,0.43,0.07,20.6,0.29,0.57,True
 3,Hollow Point,weapon,150555.0,121467,49.14,48.78,0.36,0.1,22.8,0.16,0.56,True
-3,Point Blank,weapon,332721.0,198396,49.7,49.38,0.31,0.06,20.9,0.19,0.43,True
 3,Decay,spirit,67364.0,62774,46.41,46.11,0.31,0.16,17.9,-0.0,0.62,False
+3,Point Blank,weapon,332721.0,198396,49.7,49.38,0.31,0.06,20.9,0.19,0.43,True
 3,Rapid Recharge,spirit,892994.0,258379,50.74,50.5,0.23,0.04,20.2,0.15,0.31,True
 3,Burst Fire,weapon,325346.0,201820,51.91,51.7,0.21,0.06,21.7,0.09,0.33,True
 3,Toxic Bullets,weapon,411716.0,217591,51.86,51.78,0.08,0.06,22.6,-0.04,0.2,False
@@ -88,8 +88,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 3,Superior Cooldown,spirit,1226532.0,258756,51.19,51.27,-0.08,0.03,24.7,-0.14,-0.02,True
 3,Alchemical Fire,weapon,34634.0,32613,51.43,51.5,-0.08,0.21,22.9,-0.49,0.33,False
 3,Tankbuster,spirit,1070016.0,260366,49.28,49.44,-0.16,0.03,21.0,-0.22,-0.1,True
-3,Surge of Power,spirit,293268.0,185620,51.57,51.81,-0.24,0.07,20.2,-0.38,-0.1,True
 3,Spirit Rend,weapon,162198.0,126466,49.15,49.39,-0.24,0.09,26.4,-0.42,-0.06,True
+3,Surge of Power,spirit,293268.0,185620,51.57,51.81,-0.24,0.07,20.2,-0.38,-0.1,True
 3,Weighted Shots,weapon,162522.0,126824,49.21,49.47,-0.26,0.09,22.2,-0.44,-0.08,True
 3,Sharpshooter,weapon,245779.0,174777,48.92,49.19,-0.27,0.08,16.9,-0.43,-0.11,True
 3,Knockdown,spirit,150092.0,109862,45.53,45.89,-0.36,0.11,25.0,-0.58,-0.14,True
@@ -101,8 +101,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 3,Warp Stone,vitality,278318.0,171503,50.83,51.5,-0.67,0.07,21.9,-0.81,-0.53,True
 3,Majestic Leap,vitality,54352.0,50622,48.41,49.12,-0.71,0.17,20.5,-1.04,-0.38,True
 3,Shadow Weave,weapon,72046.0,64556,51.39,52.11,-0.71,0.15,21.2,-1.0,-0.42,True
-3,Rescue Beam,vitality,59301.0,55190,49.79,50.52,-0.73,0.16,20.1,-1.04,-0.42,True
 3,Escalating Resilience,weapon,104331.0,87649,50.45,51.19,-0.73,0.12,23.9,-0.97,-0.49,True
+3,Rescue Beam,vitality,59301.0,55190,49.79,50.52,-0.73,0.16,20.1,-1.04,-0.42,True
 3,Veil Walker,vitality,58882.0,54620,49.68,50.46,-0.78,0.17,18.6,-1.11,-0.45,True
 3,Silence Wave,spirit,19746.0,18825,45.91,46.76,-0.86,0.27,27.7,-1.39,-0.33,True
 3,Fury Trance,vitality,27021.0,26003,49.59,50.47,-0.89,0.24,20.9,-1.36,-0.42,True
@@ -150,8 +150,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 4,Arctic Blast,spirit,155998.0,117405,52.41,53.07,-0.65,0.09,28.2,-0.83,-0.47,True
 4,Plated Armor,vitality,167350.0,101985,51.13,51.79,-0.66,0.09,35.7,-0.84,-0.48,True
 4,Unstoppable,vitality,166219.0,109685,54.95,55.61,-0.66,0.08,34.6,-0.82,-0.5,True
-4,Ethereal Shift,spirit,68635.0,56204,57.34,58.05,-0.71,0.13,35.9,-0.96,-0.46,True
 4,Leech,vitality,251314.0,149557,54.08,54.79,-0.71,0.07,32.1,-0.85,-0.57,True
+4,Ethereal Shift,spirit,68635.0,56204,57.34,58.05,-0.71,0.13,35.9,-0.96,-0.46,True
 4,Cursed Relic,spirit,80116.0,62513,49.91,50.98,-1.07,0.13,34.7,-1.32,-0.82,True
 4,Spellslinger,weapon,109400.0,87315,56.63,57.77,-1.14,0.1,32.8,-1.34,-0.94,True
 4,Phantom Strike,vitality,75633.0,65668,56.23,57.48,-1.26,0.13,31.1,-1.51,-1.01,True

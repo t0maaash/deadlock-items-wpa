@@ -11,7 +11,7 @@ Postup:
 
     python scripts/crossfit_wpa.py [--folds 5] [--no-hero-comp]
 
-Výstupy: data/purchase_wp/*.parquet, reports/wpa_items.csv, reports/calibration.csv, reports/reliability.csv
+Výstupy: data/purchase_wp/*.parquet, data/oof/*.parquet, reports/wpa_items.csv, reports/calibration.csv, reports/reliability.csv
 """
 from __future__ import annotations
 
@@ -106,6 +106,8 @@ def main() -> None:
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
+    oof_dir = pathlib.Path("data/oof")   # out-of-fold predikce tréninkových stavů (pro placebo test)
+    oof_dir.mkdir(parents=True, exist_ok=True)
     reader_con = duckdb.connect()
     reader_con.execute("SET memory_limit='3GB'; SET temp_directory='data/duckdb_tmp'")
     for k in range(K):
@@ -119,6 +121,7 @@ def main() -> None:
         tek = add_features(tr[tr["fold"] == k].copy(), hs, comp)
         tek["p"] = model.predict_proba(tek[feats])[:, 1]
         oof.append(tek[["match_id", "t", "won", "p", "match_mode"]])
+        tek[["match_id", "team", "t", "won", "p"]].assign(fold=k).to_parquet(oof_dir / f"fold{k}.parquet", index=False)
         del trk
 
         reader = reader_con.sql(

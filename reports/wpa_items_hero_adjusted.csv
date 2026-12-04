@@ -68,11 +68,11 @@ tier,name,slot,buys,wpa_unadjusted,wpa,se,wpa_low,wpa_high,significant
 3,Torment Pulse,spirit,426574.0,1.77,1.56,0.06,1.44,1.68,True
 3,Spirit Resilience,vitality,740594.0,1.24,1.04,0.04,0.96,1.12,True
 3,Heroic Aura,weapon,63441.0,1.12,0.86,0.16,0.55,1.17,True
-3,Healing Nova,vitality,50569.0,0.84,0.53,0.17,0.2,0.86,True
 3,Greater Expansion,spirit,986467.0,0.77,0.53,0.03,0.47,0.59,True
+3,Healing Nova,vitality,50569.0,0.84,0.53,0.17,0.2,0.86,True
 3,Bullet Resilience,vitality,147385.0,0.73,0.51,0.1,0.31,0.71,True
-3,Dispel Magic,vitality,382474.0,0.61,0.45,0.06,0.33,0.57,True
 3,Spirit Snatch,spirit,457755.0,0.58,0.45,0.06,0.33,0.57,True
+3,Dispel Magic,vitality,382474.0,0.61,0.45,0.06,0.33,0.57,True
 3,Lifestrike,vitality,346002.0,0.53,0.35,0.07,0.21,0.49,True
 3,Hunter's Aura,weapon,295999.0,0.43,0.34,0.07,0.2,0.48,True
 3,Tesla Bullets,weapon,260767.0,0.68,0.33,0.08,0.17,0.49,True
@@ -85,8 +85,8 @@ tier,name,slot,buys,wpa_unadjusted,wpa,se,wpa_low,wpa_high,significant
 3,Burst Fire,weapon,325346.0,0.21,-0.05,0.06,-0.17,0.07,False
 3,Stamina Mastery,vitality,539407.0,-0.06,-0.14,0.05,-0.24,-0.04,True
 3,Toxic Bullets,weapon,411716.0,0.08,-0.18,0.06,-0.3,-0.06,True
-3,Superior Cooldown,spirit,1226532.0,-0.08,-0.24,0.03,-0.3,-0.18,True
 3,Tankbuster,spirit,1070016.0,-0.16,-0.24,0.03,-0.3,-0.18,True
+3,Superior Cooldown,spirit,1226532.0,-0.08,-0.24,0.03,-0.3,-0.18,True
 3,Sharpshooter,weapon,245779.0,-0.27,-0.26,0.08,-0.42,-0.1,True
 3,Alchemical Fire,weapon,34634.0,-0.08,-0.29,0.21,-0.7,0.12,False
 3,Weighted Shots,weapon,162522.0,-0.26,-0.4,0.09,-0.58,-0.22,True
@@ -122,15 +122,15 @@ tier,name,slot,buys,wpa_unadjusted,wpa,se,wpa_low,wpa_high,significant
 4,Mystic Reverb,spirit,365743.0,0.52,0.41,0.06,0.29,0.53,True
 4,Juggernaut,vitality,286571.0,0.41,0.22,0.06,0.1,0.34,True
 4,Witchmail,vitality,175233.0,0.23,0.05,0.08,-0.11,0.21,False
-4,Spirit Burn,spirit,614543.0,0.14,0.02,0.04,-0.06,0.1,False
 4,Infuser,vitality,148556.0,0.42,0.02,0.09,-0.16,0.2,False
+4,Spirit Burn,spirit,614543.0,0.14,0.02,0.04,-0.06,0.1,False
 4,Diviner's Kevlar,vitality,108904.0,0.06,-0.08,0.1,-0.28,0.12,False
 4,Armor Piercer,weapon,57677.0,0.15,-0.09,0.15,-0.38,0.2,False
 4,Healing Tempo,vitality,146937.0,0.17,-0.13,0.09,-0.31,0.05,False
 4,Ricochet,weapon,292852.0,0.17,-0.13,0.06,-0.25,-0.01,True
 4,Mercurial Magnum,spirit,263960.0,0.16,-0.18,0.07,-0.32,-0.04,True
-4,Refresher,spirit,190041.0,0.07,-0.19,0.08,-0.35,-0.03,True
 4,Divine Barrier,vitality,83254.0,0.07,-0.19,0.12,-0.43,0.05,False
+4,Refresher,spirit,190041.0,0.07,-0.19,0.08,-0.35,-0.03,True
 4,Siphon Bullets,vitality,190997.0,-0.03,-0.2,0.08,-0.36,-0.04,True
 4,Lucky Shot,weapon,143399.0,-0.06,-0.24,0.09,-0.42,-0.06,True
 4,Crippling Headshot,weapon,129205.0,-0.09,-0.25,0.09,-0.43,-0.07,True
@@ -149,8 +149,8 @@ tier,name,slot,buys,wpa_unadjusted,wpa,se,wpa_low,wpa_high,significant
 4,Colossus,vitality,73477.0,-0.52,-0.74,0.12,-0.98,-0.5,True
 4,Scourge,spirit,58576.0,-0.63,-0.78,0.14,-1.05,-0.51,True
 4,Plated Armor,vitality,167350.0,-0.66,-0.85,0.09,-1.03,-0.67,True
-4,Unstoppable,vitality,166219.0,-0.66,-0.9,0.08,-1.06,-0.74,True
 4,Ethereal Shift,spirit,68635.0,-0.71,-0.9,0.13,-1.15,-0.65,True
+4,Unstoppable,vitality,166219.0,-0.66,-0.9,0.08,-1.06,-0.74,True
 4,Leech,vitality,251314.0,-0.71,-0.99,0.07,-1.13,-0.85,True
 4,Cursed Relic,spirit,80116.0,-1.07,-1.27,0.13,-1.52,-1.02,True
 4,Spellslinger,weapon,109400.0,-1.14,-1.32,0.1,-1.52,-1.12,True
