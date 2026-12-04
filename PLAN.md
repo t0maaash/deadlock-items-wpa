@@ -11,7 +11,7 @@ Cíl: pochopit, jak Jalovaara (2024) a coachless.gg počítají „skutečný“
 - [x] Fáze 4 – WPA varianta B pro všechny předměty, cluster-robustní SE → [reports/crossfit_2026-12-03.md](reports/crossfit_2026-12-03.md)
 - [x] WPA po hrdinech se shrinkage + korekce o offset hrdiny → [reports/hero_wpa_2026-12-03.md](reports/hero_wpa_2026-12-03.md)
 - [x] Hrdinové přímo v modelu WP (složení týmů, 77 příznaků) – offsety hrdinů ±0,5 pb
-- [x] Fáze 5 – srovnání s deadlock-api (Spearman 0,92), placebo testy → [reports/placebo_2026-12-04.md](reports/placebo_2026-12-04.md)
+- [x] Fáze 5 – srovnání s deadlock-api (Spearman 0,92), placebo testy → [reports/placebo_2026-12-04.md](reports/placebo_2026-12-04.md), skill hráče → [reports/skill_2026-12-04.md](reports/skill_2026-12-04.md)
 - [ ] Fáze 6 – prezentace
 
 ## Fáze 0 – Co už víme
