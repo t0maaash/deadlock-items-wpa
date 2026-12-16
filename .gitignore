@@ -1,7 +1,8 @@
 .venv/
 __pycache__/
 *.pyc
-data/
+data/*
+!data/tags/
 *.parquet
 *.duckdb
 .ipynb_checkpoints/

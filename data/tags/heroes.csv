@@ -1,0 +1,45 @@
+hero_id,name,hero_type,spirit_share,n_matches,dmg_type,hard_cc,hard_cc_abilities,soft_cc,soft_cc_abilities,heal,heal_abilities,manual
+1,Infernus,mystic,0.556,39241,hybrid,1,Concussive Combustion,1,Napalm,0,,0
+2,Seven,mystic,0.771,42330,spirit,2,Static Charge; Storm Cloud,1,Lightning Ball,0,,0
+3,Vindicta,marksman,0.386,31255,weapon,1,Stake,1,Stake,0,,0
+4,Lady Geist,mystic,0.935,27543,spirit,2,Life Drain; Soul Exchange,2,Malice; Soul Exchange,1,Life Drain,0
+6,Abrams,brawler,0.34,37742,weapon,2,Shoulder Charge; Seismic Impact,1,Shoulder Charge,2,Infernal Resilience; Siphon Life,0
+7,Wraith,marksman,0.37,23074,weapon,2,Telekinesis; Card Trick,2,Telekinesis; Card Trick,1,Card Trick,0
+8,McGinnis,mystic,0.782,17124,spirit,0,,2,Spectral Wall; Heavy Barrage,1,Medicinal Specter,0
+10,Paradox,marksman,0.57,28536,hybrid,3,Pulse Grenade; Time Wall; Paradoxical Swap,3,Pulse Grenade; Time Wall; Kinetic Carbine,0,,0
+11,Dynamo,healer,0.87,31418,spirit,2,Kinetic Pulse; Singularity,1,Kinetic Pulse,1,Rejuvenating Aurora,0
+12,Kelvin,healer,0.968,10502,spirit,3,Arctic Beam; Ice Path; Frozen Shelter,3,Arctic Beam; Frost Grenade; Frozen Shelter,2,Frost Grenade; Frozen Shelter,0
+13,Haze,assassin,0.232,47864,weapon,1,Sleep Dagger,2,Sleep Dagger; Fixation,0,,0
+14,Holliday,marksman,0.492,21660,hybrid,3,Powder Keg; Bounce Pad; Spirit Lasso,1,Crackshot,0,,0
+15,Bebop,brawler,0.837,50079,spirit,2,Exploding Uppercut; Grapple Arm,2,Hyper Beam; Grapple Arm,0,,0
+16,Calico,assassin,0.611,23194,spirit,1,Gloom Bombs,0,,1,Leaping Slash,0
+17,Grey Talon,mystic,0.797,20429,spirit,2,Spirit Snare; Guided Owl,2,Rain of Arrows; Spirit Snare,0,,0
+18,Mo & Krill,brawler,0.962,16845,spirit,2,Burrow; Sand Blast,2,Burrow; Sand Blast,1,Scorn,0
+19,Shiv,brawler,0.814,50919,spirit,1,Serrated Knives,1,Serrated Knives,0,,0
+20,Ivy,healer,0.587,20935,hybrid,4,Kudzu Connection; Entangling Thorns; Stone Form; Air Drop,2,Entangling Thorns; Air Drop,2,Kudzu Connection; Stone Form,0
+25,Warden,brawler,0.432,25627,hybrid,2,Binding Word; Alchemical Flask,1,Alchemical Flask,1,Last Stand,0
+27,Yamato,assassin,0.808,26303,spirit,1,Flying Slash,3,Power Slash; Flying Slash; Crimson Slash,2,Crimson Slash; Shadow Transformation,0
+31,Lash,assassin,0.875,42014,spirit,3,Grapple; Ground Strike; Death Slam,3,Ground Strike; Death Slam; Flog,1,Flog,0
+35,Viscous,brawler,0.74,16710,spirit,3,Splatter; Goo Ball; Puddle Punch,2,Splatter; Puddle Punch,1,The Cube,0
+50,Pocket,assassin,0.824,21296,spirit,0,,2,Enchanter's Satchel; Barrage,0,,0
+52,Mirage,assassin,0.544,13649,hybrid,3,Dust Devil; Djinn's Mark; Traveler,2,Dust Devil; Djinn's Mark,0,,0
+58,Vyper,assassin,0.306,18284,weapon,2,Lethal Venom; Petrifying Bola,2,Screwjab Dagger; Petrifying Bola,0,,0
+60,Sinclair,mystic,0.938,14288,spirit,0,,1,Vexing Bolt,0,,0
+63,Mina,mystic,0.796,37476,spirit,1,Nox Nostra,1,Love Bites,1,Rake,0
+64,Drifter,assassin,0.379,53147,weapon,1,Rend,0,,0,,0
+65,Venator,marksman,0.072,45487,weapon,2,Gutshot; Hex-Lined Snap Trap,0,,0,,0
+66,Victor,brawler,0.928,30049,spirit,1,Shocking Reanimation,3,Aura of Suffering; Shocking Reanimation; Pain Battery,1,Jumpstart,0
+67,Paige,healer,0.904,33249,spirit,2,Captivating Read; Rallying Charge,1,Captivating Read,1,Rallying Charge,0
+69,The Doorman,mystic,0.875,22368,spirit,3,Luggage Cart; Call Bell; Hotel Guest,2,Call Bell; Hotel Guest,0,,0
+72,Billy,brawler,0.38,40469,weapon,3,Chain Gang; Rising Ram; Bashdown,1,Chain Gang,0,,0
+76,Graves,mystic,0.553,43941,hybrid,3,Grasping Hands; Jar of Dead; Borrowed Decree,3,Grasping Hands; Jar of Dead; Borrowed Decree,0,,0
+77,Apollo,assassin,0.974,26439,spirit,1,Riposte,3,Disengaging Sigil; Riposte; Itani Lo Sahn,1,Riposte,0
+78,Deadman Danny,marksman,0.724,19993,spirit,2,Chimera Mk1; Close The Deal,2,Chimera Mk1; Strix Salvo,0,,0
+79,Rem,healer,0.852,38659,spirit,3,Pillow Toss; Naptime; Tag Along,2,Pillow Toss; Naptime,2,Lil Helpers; Tag Along,0
+80,Silver,brawler,0.226,35945,weapon,1,Entangling Bola,2,Boot Kick; Entangling Bola,1,Lycan Curse,0
+81,Celeste,mystic,0.807,35286,spirit,1,Dazzling Trick,1,Shining Wonder,1,Light Eater,0
+84,Rat King,brawler,0.345,39717,weapon,3,"Rat Swarm; Scrap Grenade; Rule, Ratannia!",2,"Scrap Grenade; Rule, Ratannia!",0,,0
+85,Solomon,mystic,0.951,13541,spirit,2,Rook Battery; Develop Queen,3,Setup Bishop; Rook Battery; Develop Queen,0,,0
+86,Violet,mystic,0.847,21239,spirit,2,Still Life; Abstract Landscape,3,Living Ink; Flow State; Abstract Landscape,0,,0
+87,Nurse Harrow,healer,0.669,22737,spirit,2,Leech Therapy; Lurking Terrors,3,Lurking Terrors; Healing Needles; Wretched Vapors,2,Leech Therapy; Healing Needles,0
+88,Baba,mystic,0.87,8343,spirit,3,Threadsap; Granny Long Legs; Baba's Brew,2,Granny Long Legs; Feed The Birds,0,,0
