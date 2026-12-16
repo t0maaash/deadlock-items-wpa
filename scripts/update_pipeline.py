@@ -40,6 +40,7 @@ import lake  # noqa: E402
 
 STATE = ROOT / "data/pipeline_state.json"
 VERSIONS = ROOT / "data/version_history.json"
+LOCK = ROOT / "data/pipeline.lock"
 EXTRA = ROOT / "config/extra_updates.json"
 RAW = ROOT / "data/raw"
 PY = sys.executable
@@ -200,6 +201,34 @@ def fetch_api(start: int, end: int | None) -> None:
     (ROOT / "reports/deadlock_api_item_wpa.json").write_text(json.dumps(r.json()), encoding="utf-8")
 
 
+def pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        import os
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def acquire_lock() -> None:
+    """Dva souběžné přepočty si mažou mezivýsledky (data/oof, data/states) – druhý běh skončí hned."""
+    import atexit
+    import os
+    if LOCK.exists():
+        try:
+            pid = int(LOCK.read_text().strip())
+        except ValueError:
+            pid = 0
+        if pid and pid_alive(pid):
+            sys.exit(f"přepočet už běží (PID {pid}); končím")
+        log(f"odstraňuji zastaralý zámek (PID {pid} neběží)")
+    LOCK.write_text(str(os.getpid()))
+    atexit.register(lambda: LOCK.unlink(missing_ok=True))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--major-only", action="store_true", help="ignorovat 'Minor Update'")
@@ -209,6 +238,8 @@ def main() -> None:
     ap.add_argument("--push", action="store_true", help="commit + push reportů")
     ap.add_argument("--dry-run", action="store_true", help="jen vypsat okno a soubory")
     args = ap.parse_args()
+    if not args.dry_run:
+        acquire_lock()
 
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     base = [f for f in lake.table_files("match_player") if f["kind"] == "base" and f.get("max_start_time")]
