@@ -30,7 +30,10 @@ def dump(name: str, df: pd.DataFrame, inputs: str, note: str) -> None:
             {"label": "Vstup", "value": inputs}, {"label": "Pozn.", "value": note},
             {"label": "Data", "value": "deadlock-api data lake, match_player (base soubory, každý "
                                        f"~{WINDOW['every']}.), zápasy od updatu {WINDOW['window_title']} "
-                                       f"({dt.datetime.fromtimestamp(WINDOW['window_start'], dt.timezone.utc):%Y-%m-%d %H:%M} UTC), "
+                                       f"({dt.datetime.fromtimestamp(WINDOW['window_start'], dt.timezone.utc):%Y-%m-%d %H:%M} UTC)"
+                                       + (f" do updatu {WINDOW.get('window_end_title')} "
+                                          f"({dt.datetime.fromtimestamp(WINDOW['window_end'], dt.timezone.utc):%Y-%m-%d %H:%M} UTC)"
+                                          if WINDOW.get("window_end") else " do současnosti") + ", "
                                        "Normal mód, Ranked + Unranked"}]
     (OUT / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, ensure_ascii=False), encoding="utf-8")
     print(name, len(rows))
@@ -91,6 +94,7 @@ def main() -> None:
         {"key": "accuracy", "label": "Přesnost modelu WP (%)", "value": round(acc * 100, 1)},
         {"key": "spearman", "label": "Shoda s deadlock-api (Spearman)", "value": float(cmp_raw.loc["vše", "spearman"])},
         {"key": "window", "label": WINDOW["window_title"], "value": WINDOW["window_start"]},
+        {"key": "window_end", "label": WINDOW.get("window_end_title") or "", "value": WINDOW.get("window_end") or 0},
         {"key": "computed", "label": "Přepočítáno", "value": WINDOW.get("computed_at") or int(pathlib.Path("reports/wpa_items.csv").stat().st_mtime)},
     ])
     dump("summary", summary, "reports/*.csv", "souhrnná čísla projektu; přesnost = out-of-fold, vážená přes časová pásma")

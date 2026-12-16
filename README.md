@@ -24,6 +24,13 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 vybere okno dat od posledního updatu, po kterém je aspoň 200 tisíc zápasů, stáhne nové soubory z data lake, přepočítá
 celou pipeline, commitne reporty a připraví data stránky; úkol je pak nahraje na stránku. Stav je v `data/pipeline_state.json`.
 
+Okno končí dalším updatem, aby se nemíchaly verze hry. Za update se počítají:
+
+- oznámení Valve s tagem `patchnotes`,
+- updaty bez patch notes z `config/extra_updates.json` (ručně, např. sváteční event 10. 12. 2026),
+- automaticky změna `compat_version` běžících zápasů (`/v1/matches/active`, historie v `data/version_history.json`).
+  Hranicí je oznámení Valve, které změnu provázelo. Změna bez oznámení se jen zaloguje, aby drobné hotfixy okno nedrobily.
+
 ```bash
 python scripts/update_pipeline.py --dry-run     # jen ukáže okno a soubory
 python scripts/update_pipeline.py --push        # přepočet + commit/push reportů

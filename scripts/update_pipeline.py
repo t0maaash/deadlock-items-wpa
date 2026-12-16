@@ -1,7 +1,9 @@
 """Automatický přepočet WPA pro aktuální update Deadlocku.
 
 Každé spuštění (např. denně):
-  1. Načte updaty ze Steam News (oznámení Valve s tagem `patchnotes`, appid 1422450).
+  1. Načte updaty ze Steam News (oznámení Valve s tagem `patchnotes`, appid 1422450) a doplní updaty bez
+     patch notes: ručně z config/extra_updates.json a automaticky při změně compat_version běžících zápasů
+     (historie v data/version_history.json, hranice = oznámení Valve, které změnu provázelo).
   2. Vybere okno = od nejnovějšího updatu, po kterém je v data lake (base soubory) aspoň --min-matches zápasů.
      Base soubory se skládají se zpožděním několika dnů, takže čerstvý update chvíli „čeká“ a stránka mezitím
      ukazuje okno od některého z předchozích updatů (do současnosti). Odhad zápasů: řádky × 0,85 / 12.
@@ -37,6 +39,8 @@ sys.path.insert(0, str(ROOT / "src"))
 import lake  # noqa: E402
 
 STATE = ROOT / "data/pipeline_state.json"
+VERSIONS = ROOT / "data/version_history.json"
+EXTRA = ROOT / "config/extra_updates.json"
 RAW = ROOT / "data/raw"
 PY = sys.executable
 STEAM = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1422450&count=100&maxlength=1"
@@ -47,15 +51,73 @@ def log(msg: str) -> None:
     print(f"[{dt.datetime.now():%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
 
 
-def updates(major_only: bool) -> list[dict]:
+def news() -> list[dict]:
     items = requests.get(STEAM, timeout=60).json()["appnews"]["newsitems"]
+    return [n for n in items if n.get("feedname") == "steam_community_announcements"]
+
+
+def track_versions(items: list[dict]) -> list[dict]:
+    """Sleduje compat_version běžících zápasů (/v1/matches/active) v data/version_history.json.
+
+    Valve občas vydá update hry bez oznámení s tagem patchnotes (např. sváteční event). Když se objeví nová
+    compat_version, hranice nového okna = poslední oznámení Valve (libovolné) mezi posledním viděním staré verze
+    a prvním viděním nové. Bez oznámení se změna jen zaloguje a hranici nedělá (drobné hotfixy by jinak okno
+    zbytečně drobily); takovou změnu lze ručně přidat do config/extra_updates.json.
+    """
+    hist = json.loads(VERSIONS.read_text(encoding="utf-8")) if VERSIONS.exists() else {"versions": {}}
+    now = int(time.time())
+    try:
+        active = requests.get("https://api.deadlock-api.com/v1/matches/active", timeout=60).json()
+    except requests.RequestException as e:
+        log(f"compat_version: /active nedostupné ({e})")
+        active = []
+    seen: dict[str, int] = {}
+    for m in active:
+        v = m.get("compat_version")
+        if v is not None:
+            seen[str(v)] = min(seen.get(str(v), m["start_time"]), m["start_time"])
+    vers = hist["versions"]
+    for v, first_start in seen.items():
+        if v in vers:
+            vers[v]["last_seen"] = now
+            continue
+        prev = max(vers.values(), key=lambda x: x["last_seen"], default=None)
+        entry = {"first_seen": now, "first_start": first_start, "last_seen": now, "boundary": None}
+        if prev is None:
+            log(f"compat_version {v}: první záznam historie (bez hranice)")
+        else:
+            lo = prev["last_seen"]
+            cand = [n for n in items if lo < int(n["date"]) <= now]
+            if cand:
+                n = max(cand, key=lambda n: int(n["date"]))
+                patch = "patchnotes" in (n.get("tags") or [])
+                entry["boundary"] = {"title": n["title"], "ts": int(n["date"]), "url": n.get("url", ""), "patchnotes": patch}
+                log(f"compat_version {v}: nová verze, hranice = oznámení '{n['title']}'")
+            else:
+                log(f"compat_version {v}: nová verze bez oznámení Valve mezi {lo} a {now} – hranici nedělám "
+                    f"(případně doplnit do config/extra_updates.json; první zápas nové verze start {first_start})")
+        vers[v] = entry
+    VERSIONS.parent.mkdir(parents=True, exist_ok=True)
+    VERSIONS.write_text(json.dumps(hist, ensure_ascii=False, indent=1), encoding="utf-8")
+    return [e["boundary"] for e in vers.values() if e.get("boundary") and not e["boundary"].get("patchnotes")]
+
+
+def updates(major_only: bool) -> list[dict]:
+    """Hranice oken: oznámení s tagem patchnotes + updaty bez patch notes (config/extra_updates.json a
+    automaticky z compat_version). Updaty do 6 h od oznámení s patch notes se sloučí do něj."""
+    items = news()
     out = []
     for n in items:
-        if n.get("feedname") != "steam_community_announcements" or "patchnotes" not in (n.get("tags") or []):
+        if "patchnotes" not in (n.get("tags") or []):
             continue
         if major_only and n["title"].lower().startswith("minor update"):
             continue
-        out.append({"title": n["title"], "ts": int(n["date"]), "url": n.get("url", "")})
+        out.append({"title": n["title"], "ts": int(n["date"]), "url": n.get("url", ""), "source": "patchnotes"})
+    extra = json.loads(EXTRA.read_text(encoding="utf-8"))["updates"] if EXTRA.exists() else []
+    extra = [{**e, "source": "config"} for e in extra] + [{**b, "source": "compat_version"} for b in track_versions(items)]
+    for e in extra:
+        if all(abs(e["ts"] - u["ts"]) > 6 * 3600 for u in out):
+            out.append({"title": e["title"], "ts": int(e["ts"]), "url": e.get("url", ""), "source": e["source"]})
     return sorted(out, key=lambda u: u["ts"])
 
 
@@ -67,22 +129,25 @@ def out_name(f: dict) -> str:
 MATCHES_PER_ROW = 0.85 / 12   # podíl Normal Ranked/Unranked zápasů na řádek manifestu (změřeno na 16 souborech)
 
 
-def est_matches(base: list[dict], start: int) -> float:
+def est_matches(base: list[dict], start: int, end: int | None = None) -> float:
     tot = 0.0
     for f in base:
         lo, hi = f["min_start_time"], f["max_start_time"]
-        if hi < start:
+        a, b = max(lo, start), min(hi, end) if end else hi
+        if b < a:
             continue
-        frac = 1.0 if lo >= start else (hi - start) / max(1, hi - lo)
-        tot += f["rows"] * MATCHES_PER_ROW * frac
+        tot += f["rows"] * MATCHES_PER_ROW * ((b - a) / (hi - lo) if hi > lo else 1.0)
     return tot
 
 
-def pick_window(ups: list[dict], base: list[dict], min_matches: float) -> tuple[dict, None]:
-    ok = [u for u in ups if est_matches(base, u["ts"]) >= min_matches]
-    if not ok:
-        sys.exit("žádný update nemá zatím dost dat")
-    return ok[-1], None
+def pick_window(ups: list[dict], base: list[dict], min_matches: float) -> tuple[dict, dict | None]:
+    """Nejnovější update, po kterém je (do dalšího updatu) aspoň min_matches zápasů.
+    Okno končí dalším updatem, aby se nemíchaly verze hry; vrací (update, další update nebo None)."""
+    for i in range(len(ups) - 1, -1, -1):
+        nxt = ups[i + 1] if i + 1 < len(ups) else None
+        if est_matches(base, ups[i]["ts"], nxt["ts"] if nxt else None) >= min_matches:
+            return ups[i], nxt
+    sys.exit("žádný update nemá zatím dost dat")
 
 
 def select_files(base: list[dict], start: int, end: int | None, target: int) -> list[dict]:
@@ -148,17 +213,18 @@ def main() -> None:
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     base = [f for f in lake.table_files("match_player") if f["kind"] == "base" and f.get("max_start_time")]
     ups = updates(args.major_only)
-    w, end = pick_window(ups, base, args.min_matches)
+    w, nxt = pick_window(ups, base, args.min_matches)
+    end = nxt["ts"] if nxt else None
     files, n_window, every = select_files(base, w["ts"], end, args.target_files)
     names = sorted(out_name(f) for f in files)
     iso = lambda t: dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")  # noqa: E731
     log(f"okno: {w['title']} od {iso(w['ts'])}" + (f" do {iso(end)}" if end else " (aktuální)")
         + f"; base souborů {n_window}, vybráno {len(files)} (každý ~{every}.), "
-        f"odhad zápasů v okně {est_matches(base, w['ts']):,.0f}")
-    newest = ups[-1]
-    if newest["ts"] != w["ts"]:
-        log(f"novější update {newest['title']} ({iso(newest['ts'])}) zatím nemá dost dat "
-            f"(odhad {est_matches(base, newest['ts']):,.0f} zápasů)")
+        f"odhad zápasů v okně {est_matches(base, w['ts'], end):,.0f}")
+    for u in ups[-4:]:
+        log(f"  update {iso(u['ts'])}  {u['title']}  [{u['source']}]  odhad zápasů od něj {est_matches(base, u['ts']):,.0f}")
+    if nxt:
+        log(f"novější update {nxt['title']} ({iso(nxt['ts'])}) zatím nemá dost dat; okno proto končí jeho začátkem")
     if args.dry_run:
         return
 
@@ -195,6 +261,7 @@ def main() -> None:
     import duckdb
     n_matches = duckdb.connect().sql("SELECT count(DISTINCT match_id) FROM 'data/states/heroes/*.parquet'").fetchall()[0][0]
     state = {"window_title": w["title"], "window_start": w["ts"], "window_end": end, "window_url": w["url"],
+             "window_source": w["source"], "window_end_title": nxt["title"] if nxt else None,
              "files": names, "every": every, "matches": n_matches, "computed_at": int(time.time()),
              "status": "publish", "published": False, "previous": state.get("window_title")}
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -1,0 +1,11 @@
+{
+ "_popis": "Updaty hry bez Steam oznámení s tagem patchnotes, které mají začít nové okno WPA. Pipeline je přidá k updatům ze Steam News; nové se doplňují i automaticky do data/version_history.json při změně compat_version.",
+ "updates": [
+  {
+   "title": "Holiday Update - 12-10-2026",
+   "ts": 1796934201,
+   "url": "https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1851729137116116",
+   "reason": "Oznámení 'Holiday Greetings from NYC' (vánoční event) bez patch notes; soubory hry se změnily 11. 12. (pak01_*.vpk), PC Gamer o něm píše jako o vánočním updatu."
+  }
+ ]
+}

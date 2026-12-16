@@ -57,7 +57,7 @@
     </p>
     <p class="wp-muted" data-read lang="cs" style="margin-top: var(--cds-gap-sm)">
       Zápasy od updatu <span data-draw="win-title" data-source="summary" data-field="label" data-where="key=window">—</span>
-      (<span data-draw="win-date" data-source="summary" data-field="value" data-where="key=window">—</span>) do současnosti,
+      (<span data-draw="win-date" data-source="summary" data-field="value" data-where="key=window">—</span>) <span data-draw="win-end" data-source="summary" data-field="label" data-where="key=window_end">do současnosti</span>,
       přepočítáno <span data-draw="computed" data-source="summary" data-field="value" data-where="key=computed">—</span>.
       Stránka se po každém updatu hry přepočítá sama, jakmile je po něm dost zápasů.
     </p>
@@ -120,7 +120,7 @@
     <ul data-read lang="cs">
       <li><b>Model:</b> gradient boosting na rekonstruovaném stavu hry (čas, net worth interpolovaný mezi snímky, hodnota předmětů, killy, mrtví hráči, mid boss, objektivy, průměrný badge) a složení obou týmů. Trénuje se 5× na jiných zápasech (cross-fitting), takže každý nákup hodnotí model, který jeho zápas neviděl.</li>
       <li><b>Metodika</b> podle P. Jalovaara (Aalto, 2024), na které staví coachless.gg pro League of Legends.</li>
-      <li><b>Data:</b> veřejné datové jezero deadlock-api, Normal mód, Ranked i Unranked. Analýza začíná posledním updatem hry, po kterém je k dispozici aspoň 200 tisíc zápasů (data lake skládá zápasy se zpožděním několika dnů), a kontroluje se denně.</li>
+      <li><b>Data:</b> veřejné datové jezero deadlock-api, Normal mód, Ranked i Unranked. Analýza začíná posledním updatem hry, po kterém je k dispozici aspoň 200 tisíc zápasů (data lake skládá zápasy se zpožděním několika dnů), a končí dalším updatem, aby se nemíchaly verze hry. Za update se počítají oznámení Valve s patch notes i updaty bez nich (např. sváteční event), které pipeline pozná podle změny verze běžících zápasů. Kontroluje se denně.</li>
       <li><b>Hrdinové:</b> WPA na hrdinovi je odečtené o průměrnou odchylku modelu u hrdiny a přitažené k celkovému WPA předmětu (empirický Bayes).</li>
       <li><b>Pozor:</b> WPA měří přínos rozhodnutí koupit předmět v dané situaci, ne izolovaný efekt jeho statistik. Synergie s ostatními předměty zatím nejsou modelované.</li>
     </ul>
@@ -200,6 +200,11 @@
   wpText('win-title', 'summary', (r) => r.key === 'window', (r) => r.label);
   wpText('win-date', 'summary', (r) => r.key === 'window', (r) => wpDate(r.value));
   wpText('computed', 'summary', (r) => r.key === 'computed', (r) => wpDate(r.value));
+  dash.draw('win-end', (el) => {
+    const d = dash.data('summary');
+    const r = d.status === 'ok' ? d.data.find((x) => x.key === 'window_end') : null;
+    el.textContent = r && r.value ? `do dalšího updatu ${r.label} (${wpDate(r.value)})` : 'do současnosti';
+  });
 
   // controls
   document.querySelectorAll('.wp-seg button[data-tier]').forEach((b) => {
