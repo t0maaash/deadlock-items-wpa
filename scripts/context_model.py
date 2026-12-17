@@ -41,6 +41,7 @@ CTX = ["t", "pre_wp", "nw_lead", "my_nw_share", "my_vs_top_nw", "my_k", "my_d", 
        "en_heal", "en_hard_cc", "en_soft_cc", "en_hero_spirit", "top_nw_spirit", "top_nw_heal", "top_nw_cc",
        "my_hero_spirit"] + [f"en_tg_{t}_share" for t in EN_TAGS]
 TOP_K = 3
+COMBO_W = {"hero": 0.48, "ctx": 1.05}
 N_BOOT = 200
 SEED = 0
 
@@ -49,7 +50,8 @@ def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-def load(con: duckdb.DuckDBPyConnection, pct: int) -> pd.DataFrame:
+def load(con: duckdb.DuckDBPyConnection, pct: int, where: str | None = None) -> pd.DataFrame:
+    """Vzorek nákupů s rysy kontextu; `where` (SQL nad x.*) nahradí vzorkování (pro test shody s poradcem)."""
     heroes = pd.read_csv(ROOT / "data/tags/heroes.csv")
     hmax = int(heroes.hero_id.max())
 
@@ -78,7 +80,7 @@ def load(con: duckdb.DuckDBPyConnection, pct: int) -> pd.DataFrame:
            {", ".join(f"x.en_tg_{t} / nullif({en_sp}, 0) en_tg_{t}_share" for t in EN_TAGS)}
     FROM 'data/context/*.parquet' x
     JOIN 'data/purchase_wp/*.parquet' w USING (match_id, hero_id, item_id, t)
-    WHERE hash(x.match_id::VARCHAR || 'ctx') % 100 < {pct}   -- nezávislé na foldech (hash(match_id) % 5)
+    WHERE {where or f"hash(x.match_id::VARCHAR || 'ctx') % 100 < {pct}"}   -- vzorek nezávislý na foldech (hash % 5)
     """)
     return con.execute(f"SELECT * EXCLUDE (owned_items) FROM s ORDER BY pid").df()
 
@@ -211,11 +213,13 @@ def main() -> None:
         pk = pd.MultiIndex.from_arrays([hero_ids, tb, cand.item_id.to_numpy()])
         cand["popular"] = pop.reindex(pk).fillna(0).to_numpy() + rng.random(len(cand)) * 1e-3
         cand["random"] = rng.random(len(cand))
+        # kombinace pro živého poradce: váhy z regrese relativních predikcí (fáze 3, reports/context_relative.csv)
+        cand["combo"] = COMBO_W["hero"] * cand["hero"] + COMBO_W["ctx"] * cand["ctx"]
         cand["bought"] = (cand.item_id.to_numpy() == te_idx.loc[cand.pid, "item_id"].to_numpy())
 
         res = te[["pid", "match_id", "hero_id", "tier", "t", "pre_wp", "r"]].copy().set_index("pid")
         res["n_cand"] = cand.groupby("pid").size()
-        for meth in ("ctx", "placebo", "global", "hero", "popular", "random"):
+        for meth in ("ctx", "placebo", "global", "hero", "popular", "random", "combo"):
             rank = cand.groupby("pid")[meth].rank(ascending=False, method="first")
             res[f"rank_{meth}"] = rank[cand.bought.to_numpy()].groupby(cand.pid[cand.bought]).min()
             if meth in ("ctx", "placebo", "hero", "global"):
@@ -230,14 +234,14 @@ def main() -> None:
     te["d"] = te.r - te.groupby(strata(te)).r.transform("mean")
 
     rows = []
-    for meth in ("ctx", "placebo", "global", "hero", "popular", "random"):
+    for meth in ("ctx", "placebo", "global", "hero", "popular", "random", "combo"):
         flag = (te[f"rank_{meth}"] <= TOP_K).to_numpy()
         est, se = boot_diff(te.d.to_numpy(), flag, te.match_id.to_numpy(), rng)
         rows.append({"metoda": meth, "podil_top3": flag.mean(), "rozdil_r_pb": 100 * est, "se_pb": 100 * se,
                      "z": est / se})
     # přímé srovnání kontext vs. hrdinové: rozdíl rozdílů na stejných nákupech
-    for base in ("hero", "placebo"):
-        f1 = (te.rank_ctx <= TOP_K).to_numpy(); f0 = (te[f"rank_{base}"] <= TOP_K).to_numpy()
+    for new, base in (("ctx", "hero"), ("ctx", "placebo"), ("combo", "hero"), ("combo", "global")):
+        f1 = (te[f"rank_{new}"] <= TOP_K).to_numpy(); f0 = (te[f"rank_{base}"] <= TOP_K).to_numpy()
         codes, mm = np.unique(te.match_id.to_numpy(), return_inverse=True)
         d = te.d.to_numpy()
 
@@ -249,7 +253,7 @@ def main() -> None:
             return diff(f1) - diff(f0)
         est = stat(np.ones(len(codes)))
         se = float(np.std([stat(rng.poisson(1.0, len(codes))) for _ in range(N_BOOT)], ddof=1))
-        rows.append({"metoda": f"ctx − {base}", "podil_top3": np.nan, "rozdil_r_pb": 100 * est, "se_pb": 100 * se,
+        rows.append({"metoda": f"{new} − {base}", "podil_top3": np.nan, "rozdil_r_pb": 100 * est, "se_pb": 100 * se,
                      "z": est / se})
     bt = pd.DataFrame(rows)
     bt.to_csv(ROOT / "reports/context_backtest.csv", index=False)

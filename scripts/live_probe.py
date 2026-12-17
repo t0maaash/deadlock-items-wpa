@@ -64,17 +64,23 @@ def decode_upgrade(h: str) -> int:
     return int.from_bytes(bytes.fromhex(h)[:4], "little")
 
 
-def sse(params: dict, on_row, stop: threading.Event, label: str, conn_stop: threading.Event | None = None):
-    """stop = konec celého sledování (přenos skončil / chyba); conn_stop = zahodit jen toto spojení."""
+def sse(params: dict, on_row, stop: threading.Event, label: str, conn_stop: threading.Event | None = None,
+        on_error=None):
+    """stop = konec celého sledování (přenos skončil / chyba); conn_stop = zahodit jen toto spojení.
+    on_error(payload) – pokud je zadán, chyba přenosu nekončí sledování, rozhodne volající (nové připojení)."""
     conn_stop = conn_stop or threading.Event()
     try:
         r = requests.get(f"{API}/v1/matches/demo/live/query", params=params, stream=True, timeout=(15, 60))
     except requests.RequestException as e:
         print(f"[{label}] spojení selhalo: {e}")
+        if on_error:
+            on_error({"error": str(e)})
         return
     with r:
         if r.status_code != 200:
             print(f"[{label}] HTTP {r.status_code}: {r.text[:200]}")
+            if on_error:
+                on_error({"status": r.status_code, "error": r.text[:200]})
             return
         event = None
         try:
@@ -92,7 +98,9 @@ def sse(params: dict, on_row, stop: threading.Event, label: str, conn_stop: thre
                         on_row(payload)
                     elif event == "error":
                         print(f"[{label}] chyba: {payload}")
-                        if payload.get("status") not in (409, 429):
+                        if on_error:
+                            on_error(payload)
+                        elif payload.get("status") not in (409, 429):
                             stop.set()
                         return
                     elif event == "end":
@@ -105,14 +113,22 @@ def sse(params: dict, on_row, stop: threading.Event, label: str, conn_stop: thre
     return
 
 
-def pick_match() -> tuple[int, str, int | None]:
+def pick_match(exclude: set[int] | None = None) -> tuple[int, str, int | None]:
     urls = {u["match_id"]: u["broadcast_url"] for u in requests.get(f"{API}/v1/matches/live/urls", timeout=30).json()}
     active = requests.get(f"{API}/v1/matches/active", timeout=30).json()
-    both = [m for m in active if m["match_id"] in urls]
-    if not both:
-        raise SystemExit("žádný zápas z /active nemá živý přenos v /live/urls; zadej --match-id")
-    m = max(both, key=lambda m: m["start_time"])  # nejčerstvější, ať je na živém okraji
-    return m["match_id"], urls[m["match_id"]], m["start_time"]
+    both = [m for m in active if m["match_id"] in urls and m["match_id"] not in (exclude or set())]
+    # nejčerstvější první, ať je na živém okraji; část přenosů Valve nikdy nespustí (/sync vrací 404)
+    for m in sorted(both, key=lambda m: -m["start_time"]):
+        if broadcast_alive(urls[m["match_id"]]):
+            return m["match_id"], urls[m["match_id"]], m["start_time"]
+    raise SystemExit("žádný zápas z /active nemá běžící přenos v /live/urls; zadej --match-id")
+
+
+def broadcast_alive(url: str) -> bool:
+    try:
+        return requests.get(url.rstrip("/") + "/sync", timeout=10).status_code == 200
+    except requests.RequestException:
+        return False
 
 
 def main() -> None:

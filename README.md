@@ -18,6 +18,30 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 - [reports/skill_2026-12-04.md](reports/skill_2026-12-04.md) – vliv skillu hráče: neprojevuje se (matchmaking), ≤ 0,19 pb; souhrn validace
 - [reports/wpa_items_hero_adjusted.csv](reports/wpa_items_hero_adjusted.csv) – doporučené celkové WPA předmětů (očištěné o hrdiny), [reports/hero_wpa.csv](reports/hero_wpa.csv) – WPA hrdina × předmět
 
+## Živý poradce během hry
+
+Plán a výsledky: [PLAN_LIVE.md](PLAN_LIVE.md), reporty fází 0–4 v `reports/live_phase*.md`.
+
+1. Ve Steamu: Deadlock → Vlastnosti → Spouštěcí volby: `-condebug` (jednou, pak restart hry).
+2. Před hrou spustit poradce a nechat běžet:
+   ```bash
+   .venv/Scripts/python scripts/live_advisor.py
+   ```
+3. Otevřít http://localhost:8765, z telefonu ve stejné Wi-Fi adresu, kterou skript vypíše (Windows se může zeptat na povolení ve firewallu).
+
+Poradce sám najde zápas v `console.log`, čte veřejný divácký přenos přes deadlock-api (zpoždění ~2 min, nic nečte z paměti
+hry) a každých 10 s přepočítá doporučení. `--demo` ukáže cizí běžící zápas z top 200 (test bez vlastní hry).
+
+Před prvním spuštěním (a po přepočtu WPA) je potřeba vytvořit modely:
+
+```bash
+python scripts/build_context.py "data/raw/*.parquet"   # kontext nákupů (~45 min)
+python scripts/build_item_tags.py; python scripts/build_hero_tags.py
+python scripts/context_model.py                          # kontextový model + backtest (~15 min)
+python scripts/build_live_models.py                      # živý model WP + referenční kontext
+python scripts/test_advisor_parity.py                    # rysy poradce = rysy tréninku
+```
+
 ## Automatický přepočet
 
 `scripts/update_pipeline.py` denně (naplánovaný úkol v aplikaci Claude, 5:00) zjistí ze Steam News nejnovější update hry,

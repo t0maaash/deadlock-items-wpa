@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadlock – poradce předmětů</title>
+<style>
+  :root { --bg:#111317; --panel:#1b1e24; --line:#2c313a; --text:#e6e8eb; --muted:#9aa3ad;
+          --weapon:#e0a040; --spirit:#a678e8; --vitality:#5cbf6a; --pos:#5cbf6a; --neg:#e06060; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px 18px; align-items:baseline; }
+  header h1 { font-size:17px; margin:0; }
+  .muted { color:var(--muted); }
+  main { display:grid; gap:12px; padding:12px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 8px; }
+  .tier { margin-bottom:10px; }
+  .tier-h { font-size:12px; color:var(--muted); margin:6px 0 4px; }
+  .item { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:6px 0; border-top:1px solid var(--line); }
+  .item:first-of-type { border-top:none; }
+  .name { font-weight:600; }
+  .name::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; vertical-align:1px; }
+  .weapon .name::before { background:var(--weapon); } .spirit .name::before { background:var(--spirit); } .vitality .name::before { background:var(--vitality); }
+  .score { font-variant-numeric:tabular-nums; font-weight:600; text-align:right; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  .why { grid-column:1 / -1; font-size:12.5px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  td, th { padding:5px 4px; border-top:1px solid var(--line); text-align:left; font-size:13.5px; }
+  th { color:var(--muted); font-weight:500; border-top:none; }
+  td.r, th.r { text-align:right; }
+  .bar { display:flex; height:10px; border-radius:3px; overflow:hidden; margin:6px 0 4px; background:var(--line); }
+  .bar div { height:100%; }
+  .legend { display:flex; gap:14px; font-size:12.5px; color:var(--muted); }
+  .status { padding:24px 16px; color:var(--muted); }
+  footer { padding:8px 16px 16px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Poradce předmětů</h1>
+  <span id="meta" class="muted"></span>
+</header>
+<div id="status" class="status">Načítám…</div>
+<main id="main" hidden>
+  <section><h2>Co koupit dál</h2><div id="recs"></div></section>
+  <section><h2>Hrozby (nepřátelé podle net worth)</h2>
+    <table><thead><tr><th>Hrdina</th><th class="r">NW</th><th class="r">Podíl</th><th class="r">K/D/A</th><th class="r">Dmg 5 min</th></tr></thead>
+    <tbody id="threats"></tbody></table>
+  </section>
+  <section><h2>Profil nepřátel</h2><div id="profile"></div></section>
+</main>
+<footer>
+  Pořadí = 0,48 × přínos předmětu u vašeho hrdiny + 1,05 × korekce podle situace v zápase (body proti průměru tieru).
+  Důvody ukazují jen souvislosti ověřené v datech. Přenos má zpoždění ~2 min. Anti-CC a CC jsou jen informativní.
+</footer>
+<script>
+const pct = x => (x == null || isNaN(x)) ? "–" : Math.round(100 * x) + " %";
+const pb = x => (x > 0 ? "+" : "") + x.toFixed(1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const TIER = {1:"Tier 1 (800)", 2:"Tier 2 (1 600)", 3:"Tier 3 (3 200)", 4:"Tier 4 (6 400)"};
+
+async function tick() {
+  let st;
+  try { st = await (await fetch("state", {cache:"no-store"})).json(); }
+  catch (e) { document.getElementById("status").textContent = "Poradce neodpovídá – běží skript live_advisor.py?"; return; }
+  const rec = st.rec;
+  const statusEl = document.getElementById("status"), mainEl = document.getElementById("main");
+  if (!rec) { statusEl.hidden = false; statusEl.textContent = st.status; mainEl.hidden = true; return; }
+  statusEl.hidden = st.status === "živě"; statusEl.textContent = st.status; mainEl.hidden = false;
+  const hero = (st.hero_names || {})[rec.hero_id] || ("hrdina " + rec.hero_id);
+  document.getElementById("title").textContent = hero;
+  const age = st.updated ? Math.round(Date.now() / 1000 - st.updated) : null;
+  document.getElementById("meta").textContent =
+    `zápas ${st.match_id} · ${mmss(rec.t)} · šance na výhru ${pct(rec.win_prob)}` +
+    (st.delay_s ? ` · zpoždění ${Math.round(st.delay_s)} s` : "") + (age != null && age > 30 ? ` · data stará ${age} s` : "");
+
+  const tiers = Object.keys(rec.recs).map(Number).filter(t => !(t === 1 && rec.t > 900)).sort((a, b) => b - a);
+  document.getElementById("recs").innerHTML = tiers.map(t => `
+    <div class="tier"><div class="tier-h">${TIER[t] || "Tier " + t}</div>
+    ${rec.recs[t].map(r => `
+      <div class="item ${r.slot}">
+        <span class="name">${esc(r.name)}</span>
+        <span class="score ${r.score_pb >= 0 ? "pos" : "neg"}">${pb(r.score_pb)} pb</span>
+        <span class="why">${r.why.length ? r.why.map(esc).join(" · ") : "bez výrazného důvodu – blízko průměru"}</span>
+      </div>`).join("")}
+    </div>`).join("");
+
+  document.getElementById("threats").innerHTML = rec.threats.map(p => `
+    <tr><td>${esc(p.hero)} <span class="muted">(${esc(p.dmg_type)})</span></td>
+    <td class="r">${Math.round(p.nw / 1000)}k</td><td class="r">${pct(p.nw_share)}</td>
+    <td class="r">${esc(p.kda)}</td><td class="r">${pct(p.dmg_share_5min)}</td></tr>`).join("");
+
+  const e = rec.enemy_profile;
+  document.getElementById("profile").innerHTML = `
+    <div class="muted">Útrata nepřátel za předměty v ruce</div>
+    <div class="bar"><div style="width:${100*(e.weapon||0)}%;background:var(--weapon)"></div>
+      <div style="width:${100*(e.spirit||0)}%;background:var(--spirit)"></div>
+      <div style="width:${100*(e.vitality||0)}%;background:var(--vitality)"></div></div>
+    <div class="legend"><span>weapon ${pct(e.weapon)}</span><span>spirit ${pct(e.spirit)}</span><span>vitality ${pct(e.vitality)}</span></div>
+    <table style="margin-top:10px">
+      <tr><td>Sustain předměty (léčení)</td><td class="r">${pct(e.sustain)} útraty</td></tr>
+      <tr><td>CC předměty</td><td class="r">${pct(e.cc_items)} útraty</td></tr>
+      <tr><td>Léčivé schopnosti hrdinů</td><td class="r">${e.heal_abilities}</td></tr>
+      <tr><td>Hard-CC schopnosti hrdinů</td><td class="r">${e.hard_cc_abilities}</td></tr>
+    </table>`;
+}
+tick(); setInterval(tick, 5000);
+</script>
+</body>
+</html>
