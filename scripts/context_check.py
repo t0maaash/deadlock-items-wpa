@@ -30,6 +30,10 @@ GROUPS = {
     "tag_bullet_resist": ("tag:bullet_resist", "en_weapon_share"),
     "tag_anti_heal": ("tag:anti_heal", "en_heal"),
     "tag_anti_cc": ("tag:anti_cc", "en_hard_cc"),
+    # fáze 3: kontext z předmětů nepřátel (podíl útraty nepřátel za předměty s daným tagem)
+    "tag_anti_heal_vs_predmety": ("tag:anti_heal", "en_tg_sustain_share"),
+    "tag_anti_cc_vs_predmety": ("tag:anti_cc", "en_tg_cc_share"),
+    "tag_shred_vs_odolnost": ("tag:shred", "en_tg_resist_share"),
 }
 N_BOOT = 200
 
@@ -50,7 +54,11 @@ def main() -> None:
     CREATE TABLE j AS
     SELECT x.*, w.won - w.pre_wp r, w.tier, it.name,
            list_sum(list_transform(x.enemy_heroes, lambda h: {hero_arr('heal')}[h + 1])) en_heal,
-           list_sum(list_transform(x.enemy_heroes, lambda h: {hero_arr('hard_cc')}[h + 1])) en_hard_cc
+           list_sum(list_transform(x.enemy_heroes, lambda h: {hero_arr('hard_cc')}[h + 1])) en_hard_cc,
+           x.en_tg_sustain / nullif(x.en_sp_weapon + x.en_sp_spirit + x.en_sp_vitality, 0) en_tg_sustain_share,
+           x.en_tg_cc / nullif(x.en_sp_weapon + x.en_sp_spirit + x.en_sp_vitality, 0) en_tg_cc_share,
+           (x.en_tg_bullet_resist + x.en_tg_spirit_resist)
+             / nullif(x.en_sp_weapon + x.en_sp_spirit + x.en_sp_vitality, 0) en_tg_resist_share
     FROM 'data/context/*.parquet' x
     JOIN 'data/purchase_wp/*.parquet' w USING (match_id, hero_id, item_id, t)
     JOIN it ON it.id = x.item_id

@@ -7,6 +7,8 @@ veličiny, které jdou získat i z živého přenosu (net worth, K/D/A, poškoze
 - hrozby: nejbohatší nepřítel (hrdina, podíl na net worth nepřátel, poměr k net worth kupujícího),
   nejvíc zabíjející nepřítel a nepřítel s největším poškozením za posledních ~5 min,
 - typ poškození: útrata nepřátel (a spojenců) za předměty weapon / spirit / vitality, které mají v ruce,
+- předměty nepřátel podle tagů (data/tags/items.csv): útrata za předměty v ruce s tagem sustain, cc,
+  anti_heal, anti_cc, shred, bullet_resist, spirit_resist, barrier, invis (sloupce en_tg_<tag>),
 - složení: seznam hrdinů spojenců a nepřátel.
 
 Net worth se lineárně interpoluje mezi snímky `stats.*` (stejně jako v src/state.py). K/D/A, level a
@@ -32,6 +34,8 @@ import lake  # noqa: E402
 OUT = pathlib.Path("data/context")
 RECENT_S = 300   # okno „posledních ~5 min“ pro poškození
 SLOTS = ("weapon", "spirit", "vitality")
+TAGS = ("sustain", "cc", "anti_heal", "anti_cc", "shred", "bullet_resist", "spirit_resist", "barrier", "invis")
+TAGS_CSV = pathlib.Path("data/tags/items.csv")
 
 
 def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
@@ -41,6 +45,7 @@ def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
     con.execute("INSTALL httpfs; LOAD httpfs;")
     lake.create_views(con)
     con.execute("CREATE TABLE it AS SELECT id, type, item_slot_type slot, item_tier tier, cost FROM assets.items")
+    con.execute(f"CREATE TABLE tg AS SELECT item_id, {', '.join(TAGS)} FROM read_csv('{TAGS_CSV.as_posix()}')")
     con.execute(f"CREATE VIEW raw AS SELECT * FROM '{src}'")
     con.execute("CREATE TABLE matches AS SELECT match_id FROM raw GROUP BY 1 HAVING count(*) = 12")
     con.execute("""
@@ -49,13 +54,14 @@ def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
     """)
 
     # všechny nákupy shop předmětů (s prodejem / spotřebou jako komponenta)
-    con.execute("""
+    con.execute(f"""
     CREATE TABLE buys AS
     SELECT r.match_id, r.account_id, x[1]::INT t_buy, x[2]::INT sold, x[3]::UINTEGER item_id,
-           i.slot, i.tier, i.cost::BIGINT cost
+           i.slot, i.tier, i.cost::BIGINT cost, {", ".join(f"coalesce(tg.{t}, 0) tg_{t}" for t in TAGS)}
     FROM raw r SEMI JOIN matches m USING (match_id),
          unnest(list_zip(r."items.game_time_s", r."items.sold_time_s", r."items.item_id")) AS u(x)
     JOIN it i ON i.id = x[3] AND i.type = 'upgrade'
+    LEFT JOIN tg ON tg.item_id = i.id
     WHERE x[1] > 0
     """)
     con.execute("""
@@ -81,15 +87,16 @@ def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
     con.execute(f"""
     CREATE TABLE spend AS
     WITH ev AS (
-      SELECT match_id, account_id, t_buy t, slot, cost c FROM buys
+      SELECT match_id, account_id, t_buy t, slot, cost c, {", ".join(f"tg_{t}" for t in TAGS)} FROM buys
       UNION ALL
-      SELECT match_id, account_id, sold, slot, -cost FROM buys WHERE sold > 0
+      SELECT match_id, account_id, sold, slot, -cost, {", ".join(f"tg_{t}" for t in TAGS)} FROM buys WHERE sold > 0
     ), g AS (
       SELECT match_id, account_id, t,
-             {", ".join(f"sum(CASE WHEN slot='{s}' THEN c ELSE 0 END) d_{s}" for s in SLOTS)}
+             {", ".join(f"sum(CASE WHEN slot='{s}' THEN c ELSE 0 END) d_{s}" for s in SLOTS)},
+             {", ".join(f"sum(c * tg_{t}) d_{t}" for t in TAGS)}
       FROM ev GROUP BY ALL
     )
-    SELECT match_id, account_id, t, {", ".join(f"sum(d_{s}) OVER w AS sp_{s}" for s in SLOTS)}
+    SELECT match_id, account_id, t, {", ".join(f"sum(d_{s}) OVER w AS sp_{s}" for s in SLOTS + TAGS)}
     FROM g WINDOW w AS (PARTITION BY match_id, account_id ORDER BY t ROWS UNBOUNDED PRECEDING)
     """)
 
@@ -114,7 +121,7 @@ def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
            CASE WHEN c.n_ts IS NULL OR c.n_ts = c.p_ts THEN c.p_nw
                 ELSE c.p_nw + (c.t - c.p_ts)::DOUBLE / (c.n_ts - c.p_ts) * (c.n_nw - c.p_nw) END AS nw,
            c.k, c.d, c.a, c.lvl, c.dmg - coalesce(c.dmg_old, 0) AS dmg_recent,
-           {", ".join(f"coalesce(sp.sp_{s}, 0) sp_{s}" for s in SLOTS)}
+           {", ".join(f"coalesce(sp.sp_{s}, 0) sp_{s}" for s in SLOTS + TAGS)}
     FROM c ASOF LEFT JOIN spend sp ON c.match_id = sp.match_id AND c.account_id = sp.account_id AND c.t >= sp.t
     """)
 
@@ -143,6 +150,7 @@ def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
           sum(CASE WHEN ally THEN nw END) al_nw, sum(CASE WHEN NOT ally THEN nw END) en_nw,
           {", ".join(f"sum(CASE WHEN ally THEN sp_{s} END) al_sp_{s}, sum(CASE WHEN NOT ally THEN sp_{s} END) en_sp_{s}" for s in SLOTS)},
           sum(CASE WHEN NOT ally THEN dmg_recent END) en_dmg_recent,
+          {", ".join(f"sum(CASE WHEN NOT ally THEN sp_{t} END) en_tg_{t}" for t in TAGS)},
           arg_max(hero_id, nw) FILTER (WHERE NOT ally) top_nw_hero,
           max(nw) FILTER (WHERE NOT ally) top_nw,
           arg_max(hero_id, k) FILTER (WHERE NOT ally) top_k_hero,
@@ -164,6 +172,7 @@ def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
              a.top_dmg_hero, {ratio('a.top_dmg', 'a.en_dmg_recent')} top_dmg_share,
              {", ".join(f"a.en_sp_{s}, {ratio(f'a.en_sp_{s}', en_sp)} en_{s}_share" for s in SLOTS)},
              {", ".join(f"{ratio(f'a.al_sp_{s}', al_sp)} al_{s}_share" for s in SLOTS)},
+             {", ".join(f"a.en_tg_{t}" for t in TAGS)},
              a.ally_heroes, a.enemy_heroes
       FROM q JOIN agg a USING (qid) LEFT JOIN owned o USING (qid)
     ) TO '{out.with_suffix(".tmp").as_posix()}' (FORMAT parquet)

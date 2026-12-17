@@ -1,0 +1,8 @@
+{
+ "n_purchases": 6515861,
+ "n_matches": 32487,
+ "sample_pct": 30,
+ "n_test": 750000,
+ "incremental_slope": 0.7247869739778823,
+ "n_iter_final": 89
+}
