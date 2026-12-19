@@ -25,6 +25,9 @@
   .score { font-variant-numeric:tabular-nums; font-weight:600; text-align:right; }
   .pos { color:var(--pos); } .neg { color:var(--neg); }
   .why { grid-column:1 / -1; font-size:12.5px; color:var(--muted); }
+  .pro { display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.04em; color:#111; background:#e8c35a;
+         border-radius:3px; padding:0 4px; margin-left:6px; vertical-align:1px; }
+  .note { font-size:12px; color:var(--muted); margin-top:8px; }
   table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
   td, th { padding:5px 4px; border-top:1px solid var(--line); text-align:left; font-size:13.5px; }
   th { color:var(--muted); font-weight:500; border-top:none; }
@@ -45,13 +48,17 @@
 <main id="main" hidden>
   <section><h2>Co koupit dál</h2><div id="recs"></div></section>
   <section><h2>Hrozby (nepřátelé podle net worth)</h2>
-    <table><thead><tr><th>Hrdina</th><th class="r">NW</th><th class="r">Podíl</th><th class="r">K/D/A</th><th class="r">Dmg 5 min</th></tr></thead>
+    <table><thead><tr><th>Hrdina</th><th class="r">NW</th><th class="r">Podíl</th><th class="r">K/D/A</th><th class="r" title="Podíl hrdiny na poškození hrdinů, které nepřátelský tým dal za posledních ~5 minut">Dmg 5 min</th></tr></thead>
     <tbody id="threats"></tbody></table>
+    <div class="note"><b>Dmg 5 min</b> = kolik procent poškození, které nepřátelský tým za posledních ~5 minut udělal hrdinům,
+    připadá na tohoto nepřítele (rozdíl jeho celkového poškození hrdinům teď a před 5 min; prvních 5 min od začátku zápasu).
+    Ukazuje, kdo vás teď reálně zabíjí, i když nemá nejvíc net worth. Kvůli zpoždění přenosu jde o stav před ~2 min.</div>
   </section>
   <section><h2>Profil nepřátel</h2><div id="profile"></div></section>
 </main>
 <footer>
-  Pořadí = 0,48 × přínos předmětu u vašeho hrdiny + 1,05 × korekce podle situace v zápase (body proti průměru tieru).
+  Pořadí = 0,48 × přínos předmětu u vašeho hrdiny + 1,05 × korekce podle situace v zápase + volba top hráčů proti
+  vašim nepřátelům (body proti průměru tieru). <span id="pro-meta"></span>
   Důvody ukazují jen souvislosti ověřené v datech. Přenos má zpoždění ~2 min. Anti-CC a CC jsou jen informativní.
 </footer>
 <script>
@@ -81,7 +88,7 @@ async function tick() {
     <div class="tier"><div class="tier-h">${TIER[t] || "Tier " + t}</div>
     ${rec.recs[t].map(r => `
       <div class="item ${r.slot}">
-        <span class="name">${esc(r.name)}</span>
+        <span class="name">${esc(r.name)}${r.pro_pb >= 0.3 ? `<span class="pro" title="Top hráči s vaším hrdinou ho proti těmto nepřátelům kupují častěji (+${r.pro_pb.toFixed(1)} pb ke skóre)">PRO</span>` : ""}</span>
         <span class="score ${r.score_pb >= 0 ? "pos" : "neg"}">${pb(r.score_pb)} pb</span>
         <span class="why">${r.why.length ? r.why.map(esc).join(" · ") : "bez výrazného důvodu – blízko průměru"}</span>
       </div>`).join("")}
@@ -92,6 +99,10 @@ async function tick() {
     <td class="r">${Math.round(p.nw / 1000)}k</td><td class="r">${pct(p.nw_share)}</td>
     <td class="r">${esc(p.kda)}</td><td class="r">${pct(p.dmg_share_5min)}</td></tr>`).join("");
 
+  const pm = rec.pro_meta;
+  document.getElementById("pro-meta").textContent = pm
+    ? `Top hráči = ${pm.pro_matches.toLocaleString("cs")} zápasů s průměrným rankem Ascendant a výš od „${pm.window_title}“ (deadlock-api).`
+    : "Data top hráčů nejsou stažená (scripts/build_pro_counters.py).";
   const e = rec.enemy_profile;
   document.getElementById("profile").innerHTML = `
     <div class="muted">Útrata nepřátel za předměty v ruce</div>

@@ -7,7 +7,9 @@ Rysy kontextu odpovídají přesně tréninku (scripts/build_context.py + script
 podíly net worth, K/D/A, útrata po slotech a tagech, hrozby, tagy nepřátelských hrdinů. Poškození za
 posledních ~5 min se počítá z historie stavů (`dmg_5min_ago`).
 
-Pořadí kandidátů: combo = 0,48 × WPA po hrdinech + 1,05 × kontextový model (fáze 3), uvnitř tieru.
+Pořadí kandidátů: combo = 0,48 × WPA po hrdinech + 1,05 × kontextový model (fáze 3)
+                 + PRO_W × součet ln(lift) přes nepřátele (co top hráči s vaším hrdinou kupují proti nim),
+uvnitř tieru. Lift je ze zápasů Ascendant+ (scripts/build_pro_counters.py).
 """
 from __future__ import annotations
 
@@ -21,6 +23,10 @@ import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 COMBO_W = {"hero": 0.48, "ctx": 1.05}
+# 1 pb za jednotku ln(lift) a nepřítele. Kalibrace (scripts/pro_check.py): mezi dvojicemi předmět × nepřítel
+# odpovídá rozdílu ln(lift) 0,15 rozdíl WPA proti tomu nepříteli 0,13 pb, tj. ~0,9 pb na jednotku ln(lift).
+# Účinky nepřátel se sčítají (každý nepřítel mění WPA zvlášť), proto součet, ne průměr.
+PRO_W = 0.01
 SLOTS = ("weapon", "spirit", "vitality")
 EN_TAGS = ("sustain", "cc", "anti_heal", "anti_cc", "shred", "bullet_resist", "spirit_resist", "barrier", "invis")
 
@@ -37,6 +43,8 @@ class Assets:
     global_wpa: dict[int, float]
     wp_model: object | None
     ctx_ref: dict[int, dict[str, float]]   # medián kontextu po 5min úsecích (scripts/build_live_models.py)
+    pro: pd.DataFrame | None = None        # index (hero_id, enemy_id, item_id): lift, buys, m_vs
+    pro_meta: dict | None = None
 
 
 def load_assets() -> Assets:
@@ -53,8 +61,41 @@ def load_assets() -> Assets:
     ref_path = ROOT / "data/models/ctx_reference.json"
     ref = {int(k): {c: (np.nan if v is None else v) for c, v in d.items()}
            for k, d in json.loads(ref_path.read_text(encoding="utf-8")).items()} if ref_path.exists() else {}
+    pro_path = ROOT / "data/models/pro_counters.parquet"
+    pro = pro_meta = None
+    if pro_path.exists():
+        pro = pd.read_parquet(pro_path).set_index(["hero_id", "enemy_id", "item_id"]).sort_index()
+        mp = ROOT / "data/models/pro_counters_meta.json"
+        pro_meta = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     return Assets(b["model"], list(b["ctx"]), tuple(b["item_tags"]), b["hero_codes"], items, heroes, hero_wpa,
-                  global_wpa, joblib.load(wp) if wp.exists() else None, ref)
+                  global_wpa, joblib.load(wp) if wp.exists() else None, ref, pro, pro_meta)
+
+
+def pro_scores(a: Assets, hero: int, enemies: list[int], items: list[int]) -> pd.DataFrame:
+    """Součet ln(lift) přes nepřátele + nepřítel s největším liftem (pro důvod). Chybějící = lift 1."""
+    out = pd.DataFrame(index=items, data={"pro": 0.0, "pro_top_lift": 1.0, "pro_top_enemy": -1})
+    if a.pro is None or hero not in a.pro.index.get_level_values(0):
+        return out
+    sub = a.pro.loc[hero]
+    logs = np.zeros(len(items))
+    best = np.ones(len(items))
+    best_e = np.full(len(items), -1)
+    pos = {i: k for k, i in enumerate(items)}
+    for e in enemies:
+        if e not in sub.index.get_level_values(0):
+            continue
+        s = sub.loc[e]
+        s = s[s.index.isin(pos)]
+        idx = np.array([pos[i] for i in s.index], dtype=int)
+        lift = s.lift.to_numpy()
+        logs[idx] += np.clip(np.log(lift), -1.0, 1.0)   # jeden nepřítel nesmí přebít ostatní
+        better = lift > best[idx]
+        best[idx[better]] = lift[better]
+        best_e[idx[better]] = e
+    out["pro"] = logs
+    out["pro_top_lift"] = best
+    out["pro_top_enemy"] = best_e
+    return out
 
 
 def live_wp(a: Assets, t: float, nw_own: float, nw_enemy: float, k_own: float, k_enemy: float) -> float:
@@ -140,7 +181,7 @@ def _features(a: Assets, ctx: dict[str, float], hero_id: int, item_ids: list[int
 
 
 def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: dict[int, float],
-              tiers: tuple[int, ...] = (1, 2, 3, 4), top_n: int = 3) -> dict:
+              tiers: tuple[int, ...] = (1, 2, 3, 4), top_n: int = 6, pro_weight: float = PRO_W) -> dict:
     mine = next(p for p in players if p["account_id"] == me)
     ctx = context(a, players, me, t, dmg_5min_ago)
     owned = set(mine["items"])
@@ -154,8 +195,11 @@ def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: d
     else:
         cand["sit"] = 0.0
     cand["hero_wpa"] = [a.hero_wpa.get((mine["hero_id"], i), a.global_wpa.get(i, 0.0)) for i in cand.index]
-    cand["combo"] = COMBO_W["hero"] * cand.hero_wpa + COMBO_W["ctx"] * cand.ctx
-    for col in ("combo", "ctx", "hero_wpa", "sit"):
+    enemies = [p["hero_id"] for p in players if p["team"] != mine["team"]]
+    cand = cand.join(pro_scores(a, mine["hero_id"], enemies, list(cand.index)))
+    cand["pro_w"] = pro_weight * cand.pro
+    cand["combo"] = COMBO_W["hero"] * cand.hero_wpa + COMBO_W["ctx"] * cand.ctx + cand.pro_w
+    for col in ("combo", "ctx", "hero_wpa", "sit", "pro_w"):
         cand[f"{col}_rel"] = cand[col] - cand.groupby("tier")[col].transform("mean")
 
     recs = {}
@@ -164,15 +208,21 @@ def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: d
         recs[int(tier)] = [{"item_id": int(i), "name": r["name"], "slot": r.slot, "cost": int(r.cost),
                             "score_pb": round(100 * r.combo_rel, 2), "hero_pb": round(100 * r.hero_wpa_rel, 2),
                             "ctx_pb": round(100 * r.ctx_rel, 2), "sit_pb": round(100 * r.sit_rel, 2),
-                            "why": reasons(r, ctx, mine)}
+                            "pro_pb": round(100 * r.pro_w_rel, 2), "pro_lift": round(float(r.pro_top_lift), 2),
+                            "pro_vs": a.heroes.name.get(int(r.pro_top_enemy), ""),
+                            "why": reasons(r, ctx, mine, a)}
                            for i, r in top.iterrows()]
     return {"t": t, "me": me, "hero_id": mine["hero_id"], "win_prob": ctx["pre_wp"], "context": ctx,
+            "pro_meta": a.pro_meta, "pro_weight": pro_weight,
             "recs": recs, "threats": threats(a, players, mine, dmg_5min_ago), "enemy_profile": enemy_profile(ctx)}
 
 
-def reasons(r: pd.Series, c: dict[str, float], mine: dict) -> list[str]:
-    """Jen důvody ověřené ve fázi 3 (typ poškození → odolnost, tier-4 anti-heal v pozdní hře)."""
+def reasons(r: pd.Series, c: dict[str, float], mine: dict, a: Assets | None = None) -> list[str]:
+    """Důvody ověřené ve fázi 3 (typ poškození → odolnost, tier-4 anti-heal v pozdní hře) + volba top hráčů."""
     out = []
+    if a is not None and r.pro_top_lift >= 1.3 and r.pro_top_enemy in a.heroes.index:
+        out.append(f"top hráči s {a.heroes.at[mine['hero_id'], 'name'] if mine['hero_id'] in a.heroes.index else 'tvým hrdinou'}"
+                   f" to proti {a.heroes.at[r.pro_top_enemy, 'name']} kupují {r.pro_top_lift:.1f}× častěji")
     if r.bullet_resist and c["en_weapon_share"] >= 0.45:
         out.append(f"nepřátelé mají {c['en_weapon_share']:.0%} útraty ve weapon předmětech")
     if r.spirit_resist and c["en_spirit_share"] >= 0.45:

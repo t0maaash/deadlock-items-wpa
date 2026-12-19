@@ -36,6 +36,7 @@ MATCH_RE = re.compile(r"match_id=(\d+)")
 END_RE = re.compile(r"Lobby \d+ for Match (\d+) destroyed")
 STATE: dict = {"status": "startuji", "updated": None, "rec": None, "match_id": None, "delay_s": None}
 LOCK = threading.Lock()
+OPTS = {"top_n": 6, "pro_weight": advisor.PRO_W}
 
 
 def set_state(**kw) -> None:
@@ -177,7 +178,7 @@ def follow(a: advisor.Assets, match_id: int, me: int | None, base: dict, start_t
                 if not h or game_s > h[-1][0]:
                     h.append((game_s, float(p["hero_damage"] or 0)))
             d5 = {acc: next((d for g, d in reversed(h) if g <= game_s - 300), 0.0) for acc, h in dmg_hist.items()}
-            rec = advisor.recommend(a, state, me, game_s, d5)
+            rec = advisor.recommend(a, state, me, game_s, d5, top_n=OPTS["top_n"], pro_weight=OPTS["pro_weight"])
             delay = now - start_time - game_s if start_time else None
             set_state(status="živě", rec=rec, delay_s=delay, game_s=game_s)
             mine = next(s for s in state if s["account_id"] == me)
@@ -236,7 +237,11 @@ def main() -> None:
     ap.add_argument("--every", type=float, default=10.0)
     ap.add_argument("--stall-seconds", type=float, default=45.0)
     ap.add_argument("--once", action="store_true", help="po jednom zápase skončit")
+    ap.add_argument("--top-n", type=int, default=6, help="kolik předmětů ukázat v každém tieru")
+    ap.add_argument("--pro-weight", type=float, default=1.0,
+                    help="váha volby top hráčů v pb za jednotku ln(lift); 0 = vypnout, 2 = dvojnásobná")
     args = ap.parse_args()
+    OPTS.update(top_n=args.top_n, pro_weight=args.pro_weight / 100)
 
     a = advisor.load_assets()
     hero_names = a.heroes.name.to_dict()

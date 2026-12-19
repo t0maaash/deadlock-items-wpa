@@ -30,7 +30,8 @@ Plán a výsledky: [PLAN_LIVE.md](PLAN_LIVE.md), reporty fází 0–4 v `reports
 3. Otevřít http://localhost:8765, z telefonu ve stejné Wi-Fi adresu, kterou skript vypíše (Windows se může zeptat na povolení ve firewallu).
 
 Poradce sám najde zápas v `console.log`, čte veřejný divácký přenos přes deadlock-api (zpoždění ~2 min, nic nečte z paměti
-hry) a každých 10 s přepočítá doporučení. `--demo` ukáže cizí běžící zápas z top 200 (test bez vlastní hry).
+hry) a každých 10 s přepočítá doporučení. `--demo` ukáže cizí běžící zápas z top 200 (test bez vlastní hry). `--top-n 6` = počet předmětů v tieru, `--pro-weight 1`
+= váha volby top hráčů (0 vypne, 2 zdvojnásobí).
 
 Před prvním spuštěním (a po přepočtu WPA) je potřeba vytvořit modely:
 
@@ -39,6 +40,7 @@ python scripts/build_context.py "data/raw/*.parquet"   # kontext nákupů (~45 m
 python scripts/build_item_tags.py; python scripts/build_hero_tags.py
 python scripts/context_model.py                          # kontextový model + backtest (~15 min)
 python scripts/build_live_models.py                      # živý model WP + referenční kontext
+python scripts/build_pro_counters.py                     # co top hráči (Ascendant+) kupují proti kterým hrdinům (~5 min)
 python scripts/test_advisor_parity.py                    # rysy poradce = rysy tréninku
 ```
 

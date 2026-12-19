@@ -297,6 +297,10 @@ def main() -> None:
              "status": "publish", "published": False, "previous": state.get("window_title")}
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     run(PY, "scripts/export_dashboard.py")
+    try:  # volby top hráčů pro živého poradce (nové okno); výpadek API nesmí zastavit publikaci
+        run(PY, "scripts/build_pro_counters.py")
+    except Exception as e:  # noqa: BLE001
+        print(f"build_pro_counters selhal ({e}); poradce použije stará data top hráčů", flush=True)
 
     if args.push:
         msg = f"Automatický přepočet: {w['title']} ({n_matches:,} zápasů)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
