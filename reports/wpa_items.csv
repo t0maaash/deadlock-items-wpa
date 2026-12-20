@@ -89,8 +89,8 @@ tier,name,slot,buys,matches,win_rate,pre_buy_wp,wpa,se,avg_min,wpa_low,wpa_high,
 3,Superior Cooldown,spirit,902405.0,196787,51.22,51.34,-0.12,0.03,24.8,-0.18,-0.06,True
 3,Weighted Shots,weapon,126678.0,98238,49.46,49.6,-0.14,0.11,22.4,-0.36,0.08,False
 3,Tankbuster,spirit,805654.0,198258,49.41,49.6,-0.19,0.04,21.0,-0.27,-0.11,True
-3,Spirit Rend,weapon,127663.0,98699,48.93,49.15,-0.22,0.1,26.1,-0.42,-0.02,True
 3,Knockdown,spirit,107725.0,79741,46.0,46.23,-0.22,0.13,25.1,-0.47,0.03,False
+3,Spirit Rend,weapon,127663.0,98699,48.93,49.15,-0.22,0.1,26.1,-0.42,-0.02,True
 3,Sharpshooter,weapon,177121.0,126819,49.19,49.42,-0.23,0.09,17.1,-0.41,-0.05,True
 3,Headhunter,weapon,125437.0,97951,50.13,50.42,-0.29,0.12,16.0,-0.53,-0.05,True
 3,Escalating Resilience,weapon,69027.0,58560,50.44,50.77,-0.32,0.14,24.4,-0.59,-0.05,True
