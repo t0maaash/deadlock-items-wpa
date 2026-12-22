@@ -4,9 +4,9 @@
 aktuální rank z `/v1/players/rank`). Kandidáti = všichni hráči ze zápasů s průměrným rankem ≥ Archon od začátku
 okna (`/v1/analytics/scoreboards/players`). Seznam se ukládá do data/pro/ranks.json a obnovuje po 7 dnech.
 API bere nejvýš 1000 účtů na dotaz, proto se dotazy dělí po 1000 a sčítají. Kvůli hodinovému limitu API to trvá
-~6 h (průběh se ukládá), proto to není výchozí a denní přepočet to nepoužívá.
+~10 h (průběh se ukládá), proto to není výchozí a denní přepočet to nepoužívá.
 --source matches (výchozí, ~5 min): všechny nákupy v zápasech s průměrným rankem ≥ --min-badge. 84 % z nich jsou
-stejně nákupy hráčů Ascendant/Eternus a signál je stejně silný (scripts/pro_players_check.py).
+stejně nákupy hráčů Ascendant/Eternus a signál je stejně silný (scripts/pro_api_compare.py).
 
 Pro každého hrdinu H a nepřítele E se stáhne `/v1/analytics/item-stats` (hero_id=H, enemy_hero_ids=E)
 od začátku aktuálního okna (data/pipeline_state.json).
@@ -116,8 +116,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", choices=("players", "matches"), default="matches")
     ap.add_argument("--min-badge", type=int, default=100, help="jen pro --source matches")
+    ap.add_argument("--out", type=pathlib.Path, default=ROOT / "data/models/pro_counters.parquet",
+                    help="jiný soubor = poradce ani přehled v reports/ se nezmění")
+    ap.add_argument("--state", type=pathlib.Path, default=ROOT / "data/pipeline_state.json", help="časové okno")
     args = ap.parse_args()
-    st = json.loads((ROOT / "data/pipeline_state.json").read_text(encoding="utf-8"))
+    live = args.out.resolve() == (ROOT / "data/models/pro_counters.parquet").resolve()
+    st = json.loads(args.state.read_text(encoding="utf-8"))
     base = {"min_unix_timestamp": st["window_start"]}
     if st.get("window_end"):
         base["max_unix_timestamp"] = st["window_end"]
@@ -174,7 +178,7 @@ def main() -> None:
     full["rate_vs"] = full.buys / full.m_vs
     full["lift"] = (full.buys + K * full.rate_all) / (full.m_vs + K) / full.rate_all
     full = full[full.rate_all >= MIN_RATE]
-    out = ROOT / "data/models/pro_counters.parquet"
+    out = args.out
     out.parent.mkdir(parents=True, exist_ok=True)
     full.to_parquet(out)
     meta = {"source": args.source, "min_badge": args.min_badge if args.source == "matches" else None,
@@ -182,7 +186,7 @@ def main() -> None:
             "player_games": int(sum(heroes.values())),
             "window_start": st["window_start"], "window_title": st["window_title"],
             "n_rows": int(len(full)), "pro_matches": int(sum(heroes.values()) // 12), "fetched_at": int(time.time())}
-    (ROOT / "data/models/pro_counters_meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    out.with_name(out.stem + "_meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
     names = requests.get("https://api.deadlock-api.com/v1/assets/heroes", timeout=60).json()
     hn = {h["id"]: h["name"] for h in names}
@@ -190,7 +194,8 @@ def main() -> None:
     top = full[(full.m_vs >= 200) & (full.buys >= 30)].copy()
     top["hero"], top["enemy"], top["item"] = top.hero_id.map(hn), top.enemy_id.map(hn), top.item_id.map(items)
     top = top.dropna(subset=["item"]).sort_values("lift", ascending=False)
-    top.groupby("hero").head(5)[["hero", "enemy", "item", "m_vs", "buys", "rate_all", "rate_vs", "lift"]] \
+    if live:
+        top.groupby("hero").head(5)[["hero", "enemy", "item", "m_vs", "buys", "rate_all", "rate_vs", "lift"]] \
        .sort_values(["hero", "lift"], ascending=[True, False]).to_csv(ROOT / "reports/pro_counters_top.csv", index=False)
     print(f"hotovo za {time.time() - t0:.0f} s: {len(full):,} řádků (hrdina × nepřítel × předmět) -> {out}")
     print(f"rozdělení lift: {np.percentile(full.lift, [1, 10, 50, 90, 99]).round(2)}")
