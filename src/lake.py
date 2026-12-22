@@ -1,6 +1,6 @@
-"""Připojení k veřejnému datovému jezeru deadlock-api (parquet přes HTTP, DuckDB).
+"""Připojení k veřejnému datovému jezeru deadlock-api (vortex přes HTTP, DuckDB).
 
-Manifest: https://data.deadlock-api.com/v1/manifest.json
+Manifest: https://data.deadlock-api.com/v2/manifest.json
 Tabulka `match_player` je hodinově inkrementální (~2300 souborů, ~800 GB),
 proto se vždy pracuje jen s vybranými soubory a sloupci.
 """
@@ -11,7 +11,7 @@ import functools
 import duckdb
 import requests
 
-MANIFEST_URL = "https://data.deadlock-api.com/v1/manifest.json"
+MANIFEST_URL = "https://data.deadlock-api.com/v2/manifest.json"
 
 
 @functools.lru_cache(maxsize=1)
@@ -35,7 +35,7 @@ def file_url(f: dict) -> str:
 
 def connect(threads: int | None = None) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
-    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute("INSTALL httpfs; LOAD httpfs; INSTALL vortex; LOAD vortex;")
     if threads:
         con.execute(f"SET threads={threads}")
     return con
@@ -47,7 +47,7 @@ def create_views(con: duckdb.DuckDBPyConnection, match_player_files: list[dict] 
     if match_player_files is not None:
         urls = [file_url(f) for f in match_player_files]
         con.execute(
-            f"CREATE OR REPLACE VIEW match_player AS SELECT * FROM read_parquet({urls!r}, union_by_name = true)"
+            f"CREATE OR REPLACE VIEW match_player AS SELECT * FROM read_vortex({urls!r})"
         )
     for name, view in m.get("views", {}).items():
         if not name.startswith("assets."):
