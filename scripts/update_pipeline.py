@@ -192,11 +192,25 @@ def run(*cmd: str) -> None:
         raise SystemExit(f"selhalo: {' '.join(cmd)}\n{r.stderr[-3000:]}")
 
 
+API_MAX_WAIT = 3 * 3600   # s; nejdelší celkové čekání na obnovení limitu deadlock-api
+
+
 def fetch_api(start: int, end: int | None) -> None:
     url = f"https://api.deadlock-api.com/v1/analytics/item-wpa-stats?min_unix_timestamp={start}&half_life_days=0"
     if end:
         url += f"&max_unix_timestamp={end}"
-    r = requests.get(url, timeout=300)
+    deadline = time.time() + API_MAX_WAIT
+    while True:
+        r = requests.get(url, timeout=300)
+        if r.status_code != 429:
+            break
+        # hodinový limit IP (může ho vyčerpat souběžné stahování): počkat, kolik API řekne
+        retry = r.headers.get("retry-after", "")
+        wait = max(5, int(retry) + 2) if retry.isdigit() else 60
+        if time.time() + wait > deadline:
+            break
+        log(f"  limit deadlock-api (429), čekám {wait} s")
+        time.sleep(wait)
     r.raise_for_status()
     (ROOT / "reports/deadlock_api_item_wpa.json").write_text(json.dumps(r.json()), encoding="utf-8")
 
