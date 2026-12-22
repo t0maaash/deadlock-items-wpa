@@ -101,7 +101,9 @@ async function tick() {
 
   const pm = rec.pro_meta;
   document.getElementById("pro-meta").textContent = pm
-    ? `Top hráči = ${pm.pro_matches.toLocaleString("cs")} zápasů s průměrným rankem Ascendant a výš od „${pm.window_title}“ (deadlock-api).`
+    ? (pm.source === "players"
+       ? `Top hráči = ${pm.n_players.toLocaleString("cs")} hráčů s rankem Ascendant nebo Eternus, ${pm.player_games.toLocaleString("cs")} jejich her od „${pm.window_title}“ (deadlock-api).`
+       : `Top hráči = ${pm.pro_matches.toLocaleString("cs")} zápasů s průměrným rankem Ascendant a výš od „${pm.window_title}“ (deadlock-api).`)
     : "Data top hráčů nejsou stažená (scripts/build_pro_counters.py).";
   const e = rec.enemy_profile;
   document.getElementById("profile").innerHTML = `

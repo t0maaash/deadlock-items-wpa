@@ -5,7 +5,7 @@ Lift top hráčů (data/models/pro_counters.parquet) se zprůměruje přes jejic
 předmětu změní, když nepřítel hraje E; všechny ranky). Vážená korelace (váha 1/SE²) a průměrný rozdíl WPA
 v kvintilech liftu. Permutační test: lift zamíchaný mezi nepřáteli uvnitř předmětu.
 
-    python scripts/pro_check.py
+    python scripts/pro_check.py [soubor.parquet] [--out reports/pro_check.csv]
 
 Výstup: reports/pro_check.csv + výpis
 """
@@ -26,7 +26,12 @@ def wcorr(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:
 
 
 def main() -> None:
-    pro = pd.read_parquet(ROOT / "data/models/pro_counters.parquet")
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("path", nargs="?", default=str(ROOT / "data/models/pro_counters.parquet"))
+    ap.add_argument("--out", default=str(ROOT / "reports/pro_check.csv"))
+    args = ap.parse_args()
+    pro = pd.read_parquet(args.path)
     pro["ll"] = np.log(pro.lift)
     agg = pro.groupby(["item_id", "enemy_id"]).apply(
         lambda g: pd.Series({"log_lift": np.average(g.ll, weights=g.m_vs * g.rate_all + 1e-9),
@@ -47,7 +52,7 @@ def main() -> None:
         "lift": float(np.exp(g.log_lift.mean())),
         "wpa_delta_pb": float(np.average(g.delta_pb, weights=1 / g.se_pb ** 2)),
         "se_pb": float(np.sqrt(1 / (1 / g.se_pb ** 2).sum())), "n": len(g)}), include_groups=False)
-    q.to_csv(ROOT / "reports/pro_check.csv")
+    q.to_csv(args.out)
     print(f"{len(d):,} dvojic předmět × nepřítel (s ≥ 20 nákupy top hráčů)")
     print(f"vážená korelace ln(lift top hráčů) ~ změna WPA proti nepříteli: {r:+.3f} (permutační p = {p:.3f})")
     print(q.to_string(float_format=lambda v: f"{v:.3f}"))

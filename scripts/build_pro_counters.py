@@ -1,7 +1,15 @@
 """Co kupují hráči nejvyšších ranků proti konkrétním nepřátelským hrdinům (deadlock-api analytics).
 
-Pro každého hrdinu H a nepřítele E se stáhne `/v1/analytics/item-stats` (hero_id=H, enemy_hero_ids=E) ze zápasů
-s průměrným rankem ≥ MIN_BADGE (Ascendant a Eternus) od začátku aktuálního okna (data/pipeline_state.json).
+--source players: jen nákupy hráčů, kteří sami mají jeden ze dvou nejvyšších ranků (Ascendant, Eternus;
+aktuální rank z `/v1/players/rank`). Kandidáti = všichni hráči ze zápasů s průměrným rankem ≥ Archon od začátku
+okna (`/v1/analytics/scoreboards/players`). Seznam se ukládá do data/pro/ranks.json a obnovuje po 7 dnech.
+API bere nejvýš 1000 účtů na dotaz, proto se dotazy dělí po 1000 a sčítají. Kvůli hodinovému limitu API to trvá
+~6 h (průběh se ukládá), proto to není výchozí a denní přepočet to nepoužívá.
+--source matches (výchozí, ~5 min): všechny nákupy v zápasech s průměrným rankem ≥ --min-badge. 84 % z nich jsou
+stejně nákupy hráčů Ascendant/Eternus a signál je stejně silný (scripts/pro_players_check.py).
+
+Pro každého hrdinu H a nepřítele E se stáhne `/v1/analytics/item-stats` (hero_id=H, enemy_hero_ids=E)
+od začátku aktuálního okna (data/pipeline_state.json).
 Počty zápasů H a H proti E dává `/v1/analytics/hero-stats` a `/v1/analytics/hero-counter-stats`
 (same_lane_filter=false, tedy nepřítel kdekoli na mapě).
 
@@ -18,8 +26,10 @@ Výstup: data/models/pro_counters.parquet (pro poradce), reports/pro_counters_to
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pathlib
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -29,58 +39,126 @@ import requests
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 API = "https://api.deadlock-api.com/v1/analytics"
+LIMIT_LOCK = threading.Lock()
 K = 50          # pseudo-zápasy pro smrštění
 MIN_RATE = 0.02  # předměty, které hrdina kupuje v < 2 % zápasů, se nehodnotí (lift by byl šum)
 
 
-def get(path: str, params: dict, tries: int = 4) -> list[dict]:
-    for i in range(tries):
+CACHE = ROOT / "data/pro/cache"
+CACHE_DAYS = 2   # v otevřeném okně přibývají zápasy, starší odpovědi se stáhnou znovu
+
+
+def get(path: str, params: dict, tries: int = 8) -> list[dict]:
+    """GET s opakováním a mezipamětí na disku (navázání po přerušení; stejné parametry = stejný soubor).
+
+    Při vyčerpání hodinového limitu IP (429 s next_request_in) počká, kolik API řekne; jinak 3, 6, 12 … max 60 s.
+    """
+    key = hashlib.sha1(f"{path}?{sorted(params.items())}".encode()).hexdigest()
+    cf = CACHE / f"{key}.json"
+    if cf.exists() and ("max_unix_timestamp" in params or time.time() - cf.stat().st_mtime < CACHE_DAYS * 86400):
+        return json.loads(cf.read_text(encoding="utf-8"))
+    last = None
+    i = 0
+    while i < tries:
         try:
             r = requests.get(f"{API}/{path}", params=params, timeout=90)
             if r.status_code == 200:
+                CACHE.mkdir(parents=True, exist_ok=True)
+                cf.write_text(r.text, encoding="utf-8")
                 return r.json()
-            if r.status_code in (429, 500, 502, 503):
-                time.sleep(2 * (i + 1))
-                continue
-            r.raise_for_status()
-        except requests.RequestException:
-            time.sleep(2 * (i + 1))
-    raise RuntimeError(f"{path} {params} selhalo")
+            last = f"HTTP {r.status_code}: {r.text[:120]}"
+            if r.status_code == 429:
+                try:
+                    wait = float(r.json()["error"]["next_request_in"]) + 5
+                except (ValueError, KeyError, TypeError):
+                    wait = 60
+                if wait > 60:
+                    with LIMIT_LOCK:
+                        print(f"  limit API vyčerpán, čekám {wait / 60:.0f} min", flush=True)
+                time.sleep(wait)
+                continue   # limit IP se nepočítá do pokusů: čekat, dokud API nepustí
+            if r.status_code not in (408, 429, 500, 502, 503, 504):
+                break
+        except requests.RequestException as e:
+            last = repr(e)
+        time.sleep(min(60, 3 * 2 ** i))
+        i += 1
+    print(f"  {path} selhal: {last}", flush=True)
+    raise RuntimeError(f"{path} hero={params.get('hero_id')} enemy={params.get('enemy_hero_ids')} selhalo: {last}")
+
+
+TOP_RANKS = (10, 11)   # Ascendant, Eternus (/v1/assets/ranks)
+RANKS_FILE = ROOT / "data/pro/ranks.json"
+
+
+def top_players(window_start: int, max_age_days: float = 7) -> list[int]:
+    """Účty s aktuálním rankem Ascendant/Eternus mezi hráči zápasů s průměrným rankem ≥ Archon."""
+    if RANKS_FILE.exists() and time.time() - RANKS_FILE.stat().st_mtime < max_age_days * 86400:
+        ranks = json.loads(RANKS_FILE.read_text(encoding="utf-8"))
+    else:
+        cand = get("scoreboards/players", {"sort_by": "matches", "min_average_badge": 80, "min_matches": 1,
+                                            "min_unix_timestamp": window_start, "limit": 100000})
+        ids = [c["account_id"] for c in cand]
+        print(f"zjišťuji rank {len(ids):,} hráčů …", flush=True)
+        ranks = []
+        for i in range(0, len(ids), 100):
+            r = requests.get("https://api.deadlock-api.com/v1/players/rank", timeout=60,
+                             params={"account_ids": ",".join(map(str, ids[i:i + 100]))})
+            if r.status_code == 200:
+                ranks += [{"account_id": x["account_id"], "badge": x.get("badge"), "rank": x.get("rank")}
+                          for x in r.json()]
+        RANKS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        RANKS_FILE.write_text(json.dumps(ranks), encoding="utf-8")
+    return sorted(x["account_id"] for x in ranks if x["rank"] in TOP_RANKS)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--min-badge", type=int, default=100)
+    ap.add_argument("--source", choices=("players", "matches"), default="matches")
+    ap.add_argument("--min-badge", type=int, default=100, help="jen pro --source matches")
     args = ap.parse_args()
     st = json.loads((ROOT / "data/pipeline_state.json").read_text(encoding="utf-8"))
-    base = {"min_average_badge": args.min_badge, "min_unix_timestamp": st["window_start"]}
+    base = {"min_unix_timestamp": st["window_start"]}
     if st.get("window_end"):
         base["max_unix_timestamp"] = st["window_end"]
+    if args.source == "players":
+        acc = top_players(st["window_start"])
+        groups = [{**base, "account_ids": ",".join(map(str, acc[i:i + 1000]))} for i in range(0, len(acc), 1000)]
+        who = f"{len(acc):,} hráčů s rankem Ascendant/Eternus"
+    else:
+        groups = [{**base, "min_average_badge": args.min_badge}]
+        who = f"zápasy s průměrným rankem ≥ {args.min_badge}"
 
-    heroes = {h["hero_id"]: h["matches"] for h in get("hero-stats", base)}
-    vs = {(c["hero_id"], c["enemy_hero_id"]): c["matches_played"]
-          for c in get("hero-counter-stats", {**base, "same_lane_filter": "false"})}
+    heroes: dict[int, int] = {}
+    vs: dict[tuple[int, int], int] = {}
+    for g in groups:
+        for h in get("hero-stats", g):
+            heroes[h["hero_id"]] = heroes.get(h["hero_id"], 0) + h["matches"]
+        for c in get("hero-counter-stats", {**g, "same_lane_filter": "false"}):
+            k = (c["hero_id"], c["enemy_hero_id"])
+            vs[k] = vs.get(k, 0) + c["matches_played"]
     jobs = [(h, None) for h in heroes] + [(h, e) for h in heroes for e in heroes if e != h and vs.get((h, e), 0) > 0]
-    print(f"{len(heroes)} hrdinů, {sum(heroes.values()) // 12:,} zápasů s rankem ≥ {args.min_badge}; {len(jobs)} dotazů")
+    jobs = [(h, e, gi) for h, e in jobs for gi in range(len(groups))]
+    print(f"{who}: {sum(heroes.values()):,} zápasů hráče; {len(jobs)} dotazů", flush=True)
 
     def fetch(job):
-        h, e = job
+        h, e, gi = job
         # min_matches=1: výchozí 20 by vynechal méně časté předměty a ty by vypadaly jako „nikdy nekoupené“
-        p = {**base, "hero_id": h, "same_lane_filter": "false", "min_matches": 1}
+        p = {**groups[gi], "hero_id": h, "same_lane_filter": "false", "min_matches": 1}
         if e is not None:
             p["enemy_hero_ids"] = str(e)
         return h, e, get("item-stats", p)
 
     t0 = time.time()
     rows = []
-    with ThreadPoolExecutor(8) as ex:
+    with ThreadPoolExecutor(3) as ex:
         for i, (h, e, items) in enumerate(ex.map(fetch, jobs)):
             for it in items:
                 rows.append({"hero_id": h, "enemy_id": -1 if e is None else e, "item_id": it["item_id"],
                              "buys": it["matches"], "wins": it["wins"]})
-            if (i + 1) % 300 == 0:
+            if (i + 1) % 1000 == 0:
                 print(f"  {i + 1}/{len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(rows).groupby(["hero_id", "enemy_id", "item_id"], as_index=False)[["buys", "wins"]].sum()
     base_df = df[df.enemy_id == -1].drop(columns="enemy_id").rename(columns={"buys": "buys_all", "wins": "wins_all"})
     base_df["m_all"] = base_df.hero_id.map(heroes)
     base_df["rate_all"] = base_df.buys_all / base_df.m_all
@@ -99,7 +177,10 @@ def main() -> None:
     out = ROOT / "data/models/pro_counters.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
     full.to_parquet(out)
-    meta = {"min_badge": args.min_badge, "window_start": st["window_start"], "window_title": st["window_title"],
+    meta = {"source": args.source, "min_badge": args.min_badge if args.source == "matches" else None,
+            "n_players": len(acc) if args.source == "players" else None,
+            "player_games": int(sum(heroes.values())),
+            "window_start": st["window_start"], "window_title": st["window_title"],
             "n_rows": int(len(full)), "pro_matches": int(sum(heroes.values()) // 12), "fetched_at": int(time.time())}
     (ROOT / "data/models/pro_counters_meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
