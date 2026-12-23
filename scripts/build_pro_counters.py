@@ -5,6 +5,7 @@ aktuální rank z `/v1/players/rank`). Kandidáti = všichni hráči ze zápasů
 okna (`/v1/analytics/scoreboards/players`). Seznam se ukládá do data/pro/ranks.json a obnovuje po 7 dnech.
 API bere nejvýš 1000 účtů na dotaz, proto se dotazy dělí po 1000 a sčítají. Kvůli hodinovému limitu API to trvá
 ~10 h (průběh se ukládá), proto to není výchozí a denní přepočet to nepoužívá.
+Ukládá se zvlášť do data/models/pro_counters_players.parquet a poradce tato data upřednostní, dokud platí okno.
 --source matches (výchozí, ~5 min): všechny nákupy v zápasech s průměrným rankem ≥ --min-badge. 84 % z nich jsou
 stejně nákupy hráčů Ascendant/Eternus a signál je stejně silný (scripts/pro_api_compare.py).
 
@@ -116,10 +117,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", choices=("players", "matches"), default="matches")
     ap.add_argument("--min-badge", type=int, default=100, help="jen pro --source matches")
-    ap.add_argument("--out", type=pathlib.Path, default=ROOT / "data/models/pro_counters.parquet",
-                    help="jiný soubor = poradce ani přehled v reports/ se nezmění")
+    ap.add_argument("--out", type=pathlib.Path, default=None,
+                    help="výchozí data/models/pro_counters[_players].parquet")
     ap.add_argument("--state", type=pathlib.Path, default=ROOT / "data/pipeline_state.json", help="časové okno")
     args = ap.parse_args()
+    args.out = args.out or ROOT / f"data/models/pro_counters{'_players' if args.source == 'players' else ''}.parquet"
     live = args.out.resolve() == (ROOT / "data/models/pro_counters.parquet").resolve()
     st = json.loads(args.state.read_text(encoding="utf-8"))
     base = {"min_unix_timestamp": st["window_start"]}

@@ -9,7 +9,7 @@ posledních ~5 min se počítá z historie stavů (`dmg_5min_ago`).
 
 Pořadí kandidátů: combo = 0,48 × WPA po hrdinech + 1,05 × kontextový model (fáze 3)
                  + PRO_W × součet ln(lift) přes nepřátele (co top hráči s vaším hrdinou kupují proti nim),
-uvnitř tieru. Lift je ze zápasů Ascendant+ (scripts/build_pro_counters.py).
+uvnitř tieru. Lift je z nákupů hráčů Ascendant/Eternus, viz load_pro().
 """
 from __future__ import annotations
 
@@ -47,6 +47,21 @@ class Assets:
     pro_meta: dict | None = None
 
 
+def load_pro(source: str = "auto") -> tuple[pd.DataFrame | None, dict | None]:
+    """Volby top hráčů. auto = jen hráči Ascendant/Eternus, pokud jsou ze stejného nebo novějšího okna než rychlá
+    data ze zápasů Ascendant+ (ta obnovuje denní přepočet); po updatu hry tedy rychlá data, dokud se hráči nestáhnou."""
+    found = {}
+    for src, stem in (("players", "pro_counters_players"), ("matches", "pro_counters")):
+        f, mp = ROOT / f"data/models/{stem}.parquet", ROOT / f"data/models/{stem}_meta.json"
+        if f.exists() and mp.exists() and source in ("auto", src):
+            found[src] = (f, json.loads(mp.read_text(encoding="utf-8")))
+    if not found:
+        return None, None
+    # při shodě okna vyhrává první, tj. hráči
+    f, meta = max(found.values(), key=lambda v: v[1]["window_start"])
+    return pd.read_parquet(f).set_index(["hero_id", "enemy_id", "item_id"]).sort_index(), meta
+
+
 def load_assets() -> Assets:
     b = joblib.load(ROOT / "data/models/context_hgb.joblib")
     items = b["items"].set_index("item_id")
@@ -61,12 +76,7 @@ def load_assets() -> Assets:
     ref_path = ROOT / "data/models/ctx_reference.json"
     ref = {int(k): {c: (np.nan if v is None else v) for c, v in d.items()}
            for k, d in json.loads(ref_path.read_text(encoding="utf-8")).items()} if ref_path.exists() else {}
-    pro_path = ROOT / "data/models/pro_counters.parquet"
-    pro = pro_meta = None
-    if pro_path.exists():
-        pro = pd.read_parquet(pro_path).set_index(["hero_id", "enemy_id", "item_id"]).sort_index()
-        mp = ROOT / "data/models/pro_counters_meta.json"
-        pro_meta = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+    pro, pro_meta = load_pro()
     return Assets(b["model"], list(b["ctx"]), tuple(b["item_tags"]), b["hero_codes"], items, heroes, hero_wpa,
                   global_wpa, joblib.load(wp) if wp.exists() else None, ref, pro, pro_meta)
 

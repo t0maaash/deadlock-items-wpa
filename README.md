@@ -41,6 +41,7 @@ python scripts/build_item_tags.py; python scripts/build_hero_tags.py
 python scripts/context_model.py                          # kontextový model + backtest (~15 min)
 python scripts/build_live_models.py                      # živý model WP + referenční kontext
 python scripts/build_pro_counters.py                     # co top hráči (Ascendant+) kupují proti kterým hrdinům (~5 min)
+python scripts/build_pro_counters.py --source players    # volitelně: jen hráči Ascendant/Eternus (~10 h, lze navázat)
 python scripts/test_advisor_parity.py                    # rysy poradce = rysy tréninku
 ```
 
