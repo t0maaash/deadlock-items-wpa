@@ -72,14 +72,28 @@ def test_pipeline():
             raise SystemExit("selhalo")
         if "refresh" in script and mode["m"] == "obnova":
             os.utime(model, (1, 1))
+        if mode["m"] == "chyba" and ("matchups" in script or "own_history" in script):
+            raise SystemExit("selhalo")
     up.ROOT, up.run, up.log = d, run, lambda m: None
     up.update_own(new_data=False)
     assert calls == ["refresh_models.py"]
-    for m, new in (("chyba", True), ("obnova", False)):
+    last = ["build_postgame_ref.py", "analyze_match.py"]
+    mu = ["build_matchups.py", "build_plan_data.py"]
+    for m, new, want in (("chyba", True, ["refresh_models.py", *mu, *last]), ("obnova", False, ["refresh_models.py", *last])):
         calls.clear()
         mode["m"] = m
         up.update_own(new_data=new)
-        assert calls == ["refresh_models.py", "build_postgame_ref.py", "analyze_match.py"], m
+        assert calls == want, m
+    # vlastní historie jen když si ji hráč jednou stáhl; výpadek ostatní kroky nezastaví
+    (d / "data/postgame/history").mkdir()
+    calls.clear()
+    mode["m"] = "nic"
+    up.update_own(new_data=False)
+    assert calls == ["refresh_models.py", "own_history.py", "personal_model.py"]
+    calls.clear()
+    mode["m"] = "chyba"
+    up.update_own(new_data=True)
+    assert calls == ["refresh_models.py", *mu, "own_history.py", *last]
 
 
 for t in (test_reason, test_verdict, test_hand_over, test_pipeline):

@@ -18,14 +18,17 @@ nový zápas rozebere scripts/analyze_match.py a stránka ho ukáže v záložce
 from __future__ import annotations
 
 import argparse
+import csv
 import ctypes
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,6 +38,35 @@ PAGE = ROOT / "src/advisor_page.html"
 LOG = ROOT / "data/live/advisor_service.log"
 PY = ROOT / ".venv/Scripts/python.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PLAN_LOCK = threading.Lock()
+
+
+def hero_list() -> list[dict]:
+    """Hrdinové pro výběr soupeřů a vlastní bilance (data/postgame/personal.json)."""
+    try:
+        me = json.loads((ROOT / "data/postgame/personal.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        me = {}
+    with (ROOT / "data/tags/heroes.csv").open(encoding="utf-8-sig") as f:
+        return [{"id": int(r["hero_id"]), "name": r["name"], "mine": me.get("heroes", {}).get(r["hero_id"], [0, 0]),
+                 "foe": me.get("foes", {}).get(r["hero_id"], [0, 0, 0, 0])} for r in csv.DictReader(f)]
+
+
+def plan(query: str) -> tuple[bytes, str, int]:
+    """Build proti soupeřům: samostatný proces, aby spouštěč na pozadí nedržel v paměti pandas."""
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+    if not re.fullmatch(r"\d{1,3}", q.get("hero", "")) or not all(re.fullmatch(r"(\d{1,3}(,\d{1,3}){0,5})?", q.get(k, "")) for k in ("team", "lane")):
+        return json.dumps({"error": "neplatný výběr hrdinů"}).encode(), "application/json", 400
+    with PLAN_LOCK:
+        try:
+            r = subprocess.run([str(PY), str(ROOT / "scripts/plan_build.py"), "--hero", q["hero"], "--team", q.get("team", ""),
+                                "--lane", q.get("lane", "")], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
+                               creationflags=NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+            if r.returncode == 0:
+                return r.stdout, "application/json", 200
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return json.dumps({"error": "build se nepodařilo spočítat"}).encode(), "application/json", 500
 POST = ROOT / "data/postgame"
 WAIT_SHOWN_S = 3 * 3600   # jak dlouho na stránce psát, že se čeká na data
 IDLE_S = 600
@@ -258,6 +290,10 @@ def make_handler(svc: Service):
             elif path == "/builds":
                 import build_store
                 self.reply(json.dumps(build_store.load()).encode(), "application/json")
+            elif path == "/heroes":
+                self.reply(json.dumps(hero_list()).encode(), "application/json")
+            elif path == "/plan" and self.headers.get("X-Advisor"):   # hlavička = ne z cizí stránky (výpočet stojí čas)
+                self.reply(*plan(self.path.partition("?")[2]))
             elif path == "/":
                 self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
             else:

@@ -53,6 +53,7 @@ def old_assets(rev: str) -> advisor.Assets:
                   for r in git_csv(rev, "reports/hero_wpa.csv").itertuples() if r.name in ids}
     a.global_wpa = {ids[r.name]: r.wpa / 100
                     for r in git_csv(rev, "reports/wpa_items.csv").itertuples() if r.name in ids}
+    a.mu.team = oos_team()
     return a
 
 
@@ -77,12 +78,40 @@ def sample_context(n: int, batch: int = 1000) -> str:
     return (DIR / f"ctx_{n}_*.parquet").as_posix()
 
 
-def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, chunk: int = 20_000) -> pd.DataFrame:
+def team_matrix(items: pd.DataFrame, team: dict[tuple[int, int], float]) -> np.ndarray:
+    """Vliv nepřátel jako matice nepřítel × předmět (pořadí předmětů podle `items`)."""
+    pos = {i: k for k, i in enumerate(items.index)}
+    out = np.zeros((256, len(pos)), np.float32)
+    for (i, e), b in team.items():
+        if i in pos:
+            out[e, pos[i]] = b
+    return out
+
+
+def oos_team() -> dict[tuple[int, int], float]:
+    """Vliv nepřátel jen ze zápasů, na kterých se učil kontextový model; testovací zápasy v nich nejsou."""
+    f = DIR / "team_oos.parquet"
+    newest = max(p.stat().st_mtime for p in (ROOT / "data/context").glob("*.parquet"))
+    if not f.exists() or f.stat().st_mtime < newest:
+        import build_matchups as bm
+        con = bm.connect()
+        DIR.mkdir(parents=True, exist_ok=True)
+        bm.effects(con, "match_id IN (SELECT match_id FROM 'data/context/*.parquet')")[0].to_parquet(f)
+        con.close()
+        log("vlivy nepřátel bez testovacích zápasů spočítané")
+    d = pd.read_parquet(f)
+    return dict(zip(zip(d.item_id.astype(int), d.enemy_id.astype(int)), d.b.astype(float)))
+
+
+def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, chunk: int = 20_000,
+          parts: bool = False) -> pd.DataFrame:
+    """Skóre jako naživo (bez linky a vlastní zkušenosti). `parts`: i sloupce c_* = složky proti průměru tieru."""
     items = a.items   # kódy předmětů musí být ty, se kterými se učil model
     con.register("shop", items.reset_index()[["item_id", "tier"]])
     order = list(items.index)
     pos = {i: k for k, i in enumerate(order)}
     hmax = 256
+    team = team_matrix(items, a.mu.team)
     lift = np.zeros((hmax, hmax, len(order)), np.float32)
     pro = a.pro.reset_index()
     pro = pro[pro.item_id.isin(pos)]
@@ -108,7 +137,9 @@ def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, c
         hw = np.array([a.hero_wpa.get(k, a.global_wpa.get(k[1], 0.0)) for k in zip(hero, ids.tolist())])
         en = np.stack(rows.enemy_heroes.to_numpy()).astype(int)
         p = lift[hero[:, None], en, pd.Series(ids).map(pos).to_numpy()[:, None]].sum(1)
-        cand["combo"] = 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * ctx + advisor.PRO_W * p)
+        e = team[en, pd.Series(ids).map(pos).to_numpy()[:, None]].sum(1)
+        cand["combo"] = 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * ctx + advisor.COMBO_W["team"] * e
+                               + advisor.PRO_W * p)
         cand["base"] = 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * ctx)
         cand["ctx"] = 100 * ctx
         cand["bought"] = ids == rows.item_id.to_numpy()
@@ -119,7 +150,13 @@ def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, c
         cand["rank_base"] = g.base.rank(ascending=False, method="first")
         cand["rel_ctx"] = cand.ctx - g.ctx.transform("mean")
         cand["n_cand"] = g.combo.transform("size")
-        out.append(cand[cand.bought].set_index("pid")[["rank", "rank_base", "gap", "rel", "rel_ctx", "n_cand"]])
+        cols = ["rank", "rank_base", "gap", "rel", "rel_ctx", "n_cand"]
+        if parts:
+            for name, v in (("hero", hw), ("ctx", ctx), ("pro", advisor.PRO_LIFT * p), ("team", e)):
+                cand[f"c_{name}"] = v
+                cand[f"c_{name}"] -= cand.groupby("pid")[f"c_{name}"].transform("mean")
+                cols.append(f"c_{name}")
+        out.append(cand[cand.bought].set_index("pid")[cols])
         log(f"{min(lo + chunk, len(te)):,}/{len(te):,}")
     return te.join(pd.concat(out))
 
@@ -174,7 +211,7 @@ def main() -> None:
         rows.append({"srovnani": name, "n_dobre": int(good.sum()), "n_slabe": int(bad.sum()), "rozdil_pb": est,
                      "se_pb": se, "z": est / se})
     compare("top 3 vs. ostatní", (te["rank"] <= 3).to_numpy(), (te["rank"] > 3).to_numpy())
-    compare("top 3 vs. ostatní, bez volby top hráčů", (te.rank_base <= 3).to_numpy(), (te.rank_base > 3).to_numpy())
+    compare("top 3 vs. ostatní, bez soupeřů a top hráčů", (te.rank_base <= 3).to_numpy(), (te.rank_base > 3).to_numpy())
     for thr in (2, 3):
         compare(f"ztráta < 1 pb vs. ≥ {thr} pb", (te.gap < 1).to_numpy(), (te.gap >= thr).to_numpy())
     for lo, hi, nm in ((0, 600, "do 10. min"), (600, 1200, "10.–20. min"), (1200, 9e9, "po 20. min")):

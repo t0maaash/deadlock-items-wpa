@@ -47,11 +47,16 @@ Záložka **Můj build** skládá build z vašich obvyklých nákupů a od 5 her
 které jdou přijmout, odmítnout i vrátit ([report](reports/postgame_phaseD_2026-12-23.md)). Do hry se nic nezapisuje.
 Poradce během zápasu předměty z buildu označí a po patchi se návrhy přepočítají v denní aktualizaci.
 
+Záložka Živě ukazuje soupeře na vaší lince a **Build na tento zápas**: další nákupy s nejlepším odhadem proti šesti nepřátelům za
+souly podle vašeho tempa. V záložce Můj build jde totéž spočítat i mimo zápas výběrem hrdiny a soupeřů. Jak to počítá a co
+z toho je ověřené: [report](reports/matchup_2026-12-23.md), postup [PLAN_MATCHUP.md](PLAN_MATCHUP.md). Vlastní starší hry
+do osobní zkušenosti jednou stáhne `scripts/own_history.py` (~35 min, číslo účtu nikam neposílá), pak už je doplňuje denní aktualizace.
+
 Ručně bez spouštěče: `.venv/Scripts/python scripts/live_advisor.py` (nejdřív spouštěč vypnout, používá stejný port).
 
 Poradce sám najde zápas v `console.log`, čte veřejný divácký přenos přes deadlock-api (zpoždění ~2 min, nic nečte z paměti
-hry) a každých 10 s přepočítá doporučení. `--demo` ukáže cizí běžící zápas z top 200 (test bez vlastní hry). `--top-n 6` = počet předmětů v tieru, `--pro-weight 1`
-= váha volby top hráčů (0 vypne, 2 zdvojnásobí).
+hry) a každých 10 s přepočítá doporučení. `--demo` ukáže cizí běžící zápas z top 200 (test bez vlastní hry). `--top-n 6` = počet předmětů v tieru, `--pro-weight 0.16`
+= váha volby top hráčů (0 vypne).
 
 Před prvním spuštěním (a po přepočtu WPA) je potřeba vytvořit modely:
 
@@ -62,6 +67,8 @@ python scripts/context_model.py                          # kontextový model + b
 python scripts/build_live_models.py                      # živý model WP + referenční kontext
 python scripts/build_pro_counters.py                     # co top hráči (Ascendant+) kupují proti kterým hrdinům (~5 min)
 python scripts/build_pro_counters.py --source players    # volitelně: jen hráči Ascendant/Eternus (~10 h, lze navázat)
+python scripts/build_matchups.py; python scripts/build_plan_data.py   # vliv soupeřů a podklady plánovače (~1,5 min)
+python scripts/personal_model.py                         # vlastní zkušenost (po own_history.py)
 python scripts/test_advisor_parity.py                    # rysy poradce = rysy tréninku
 ```
 

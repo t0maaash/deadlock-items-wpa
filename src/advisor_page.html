@@ -63,6 +63,9 @@
          padding:5px 8px; font-size:12.5px; white-space:nowrap; transform:translate(-50%, 0); top:0; }
   summary { cursor:pointer; padding:8px 0; min-height:44px; display:flex; align-items:center; color:var(--muted); }
   summary::before { content:"▸"; margin-right:6px; } details[open] summary::before { content:"▾"; }
+  .pick-row { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+  .pick-row label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--muted); flex:1 1 140px; min-width:0; }
+  .pick-row select { width:100%; } #planner .row { align-items:center; } .ph { font-size:14px; margin:14px 0 2px; }
   footer { padding:8px 16px 16px; font-size:12px; color:var(--muted); }
 </style>
 </head>
@@ -78,6 +81,11 @@
 </nav>
 <div id="view-build" role="tabpanel" aria-labelledby="tab-build" hidden>
   <div id="b-wait" class="status" hidden></div>
+  <main id="planner" hidden><section class="wide"><h2>Build proti soupeřům</h2>
+    <div class="pick-row"><label>Můj hrdina<select id="p-hero"></select></label></div>
+    <div class="pick-row" id="p-foes"></div>
+    <div class="row"><button class="btn main" id="p-go">Sestavit build</button><span id="p-msg" class="muted" role="status"></span></div>
+    <div id="p-out"></div></section></main>
   <main id="build"></main>
   <footer>Build se skládá z předmětů, které kupujete aspoň v 60 % posledních her s hrdinou. Po novém patchi se návrhy přepočítají z nových dat. Do hry se nic
   nezapisuje: přijatou změnu si upravte ve svém buildu v Deadlocku. Situační předměty hlídá záložka Živě během zápasu.</footer>
@@ -93,7 +101,8 @@
 <div id="status" class="status">Načítám…</div>
 <main id="main" hidden>
   <section id="plan-box" class="wide" hidden><h2>Další z vašeho buildu</h2><div id="plan"></div></section>
-  <section><h2>Co koupit dál</h2><div id="recs"></div></section>
+  <section id="mp-box" class="wide" hidden><h2>Build na tento zápas</h2><div id="mp-head" class="muted"></div><div id="mp"></div></section>
+  <section><h2>Co koupit dál</h2><div id="lane" class="muted"></div><div id="recs"></div></section>
   <section><h2>Hrozby (nepřátelé podle net worth)</h2>
     <table><thead><tr><th>Hrdina</th><th class="r">NW</th><th class="r">Podíl</th><th class="r">K/D/A</th><th class="r" title="Podíl hrdiny na poškození hrdinů, které nepřátelský tým dal za posledních ~5 minut">Dmg 5 min</th></tr></thead>
     <tbody id="threats"></tbody></table>
@@ -104,8 +113,9 @@
   <section><h2>Profil nepřátel</h2><div id="profile"></div></section>
 </main>
 <footer>
-  Pořadí = 0,48 × přínos předmětu u vašeho hrdiny + 1,05 × korekce podle situace v zápase + volba top hráčů proti
-  vašim nepřátelům (body proti průměru tieru). <span id="pro-meta"></span>
+  Pořadí = přínos předmětu u vašeho hrdiny + situace v zápase + vliv nepřátel v týmu a soupeřů na lince + vaše zkušenost
+  + volba top hráčů (body proti průměru tieru; váhy vycházejí ze zápasů, které model neviděl). Vliv linky na souly je ověřený,
+  na výhru zatím ne, proto má malou váhu. Vaše zkušenost má váhu podle počtu her, takže zatím mění pořadí jen málo. <span id="pro-meta"></span>
   Důvody ukazují jen souvislosti ověřené v datech. Přenos má zpoždění ~2 min. Anti-CC a CC jsou jen informativní.
 </footer>
 </div>
@@ -143,6 +153,13 @@ async function tick() {
         : "nic mimo build teď není lepší aspoň o 1 pb"} · obvykle kupujete kolem ${mmss(p.usual_t)}</span>
     </div>`).join("") : '<div class="muted">Z buildu už máte vše, co se v této fázi hry kupuje. Dál se řiďte seznamem níže.</div>';
 
+  $("mp-box").hidden = !rec.match_plan || !rec.match_plan.steps.length;
+  if (!$("mp-box").hidden) {
+    const next = rec.match_plan.steps.slice(0, 6);
+    $("mp-head").textContent = `Dalších ${next.length} nákupů s nejlepším odhadem proti těmto soupeřům, za souly podle ${rec.match_plan.own_pace ? "vašeho" : "obvyklého"} tempa.`;
+    $("mp").innerHTML = steps(next);
+  }
+  $("lane").innerHTML = rec.lane && rec.lane.length ? `Na lince proti: <b>${rec.lane.map(esc).join("</b> a <b>")}</b>${rec.t >= 540 ? " (vliv linky se počítá jen do 9. minuty)" : ""}` : "";
   const tiers = Object.keys(rec.recs).map(Number).filter(t => !(t === 1 && rec.t > 900)).sort((a, b) => b - a);
   document.getElementById("recs").innerHTML = tiers.map(t => `
     <div class="tier"><div class="tier-h">${TIER[t] || "Tier " + t}</div>
@@ -180,6 +197,13 @@ async function tick() {
     </table>`;
 }
 
+function steps(l) {
+  return l.map(s => `
+    <div class="item ${s.slot}"><span class="name">${esc(s.name)} <span class="muted">T${s.tier}</span></span>
+      <span class="score">${s.pay.toLocaleString("cs")} soulů</span>
+      <span class="why">kolem ${mmss(s.t)}${s.upgrades.length ? ` · vylepšení z ${s.upgrades.map(esc).join(", ")}` : ""}${s.why.length ? " · " + s.why.map(esc).join(" · ") : ""}</span></div>`).join("");
+}
+
 // ---- záložky ----
 const $ = id => document.getElementById(id);
 const TITLE = {live:"Poradce předmětů", meta:""};
@@ -192,13 +216,51 @@ function show(v) {
   view = v;
   for (const k of ["live", "match", "build"]) { $("view-" + k).hidden = k !== v; $("tab-" + k).setAttribute("aria-selected", k === v); }
   if (v === "match" && current) { markSeen(newest); drawCurve(current); }
-  if (v === "build") loadBuilds();
+  if (v === "build") { loadBuilds(); initPlanner(); }
   showTitle(); badge();
 }
 $("tab-live").onclick = () => { autoOpened = false; show("live"); };
 $("tab-match").onclick = () => { autoOpened = false; show("match"); };
 
 $("tab-build").onclick = () => { autoOpened = false; show("build"); };
+
+// ---- build proti soupeřům ----
+let HEROES = null;
+async function initPlanner() {
+  if (window.EMBED || HEROES) return;
+  try {
+    const r = await fetch("heroes", {cache:"no-store"});
+    if (!r.ok) throw 0;
+    HEROES = (await r.json()).sort((a, b) => a.name.localeCompare(b.name));
+  } catch (e) { HEROES = null; return; }      // starší běžící verze plánovač nemá
+  const opt = (l, first) => (first ? `<option value="">${first}</option>` : "") + l.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join("");
+  $("p-hero").innerHTML = opt([...HEROES].sort((a, b) => b.mine[0] - a.mine[0] || a.name.localeCompare(b.name)));
+  $("p-foes").innerHTML = [1, 2, 3, 4, 5, 6].map(k => `<label>${k < 3 ? `Na lince ${k}` : `V týmu ${k}`}<select class="p-foe">${opt(HEROES, "nevybráno")}</select></label>`).join("");
+  $("planner").hidden = false;
+}
+$("p-go").onclick = async () => {
+  const f = [...document.querySelectorAll(".p-foe")].map(s => s.value), team = f.filter(Boolean);
+  if (new Set(team).size < team.length || team.includes($("p-hero").value)) { $("p-msg").textContent = "Každý hrdina může být v zápase jen jednou."; return; }
+  $("p-go").disabled = true; $("p-msg").textContent = "Počítám…";
+  try {
+    const r = await fetch(`plan?hero=${$("p-hero").value}&team=${team}&lane=${f.slice(0, 2).filter(Boolean)}`, {headers:{"X-Advisor":"1"}, cache:"no-store"});
+    const d = await r.json();
+    if (!r.ok) throw d.error;
+    renderPlan(d); $("p-msg").textContent = "";
+  } catch (e) { $("p-msg").textContent = typeof e === "string" ? e : "Poradce neodpovídá – běží ještě Deadlock?"; }
+  $("p-go").disabled = false;
+};
+function renderPlan(d) {
+  const phases = [["Do 10. minuty", 0, 600], ["10.–20. minuta", 600, 1200], ["20.–30. minuta", 1200, 1800], ["Po 30. minutě", 1800, 1e9]];
+  const sum = l => l.reduce((a, s) => a + s.pay, 0);
+  $("p-out").innerHTML = `
+    <div class="note">Celkem ${d.spent.toLocaleString("cs")} soulů do ${Math.round(d.until / 60)}. minuty podle ${d.own_pace ? "vašeho" : "obvyklého"} tempa.
+      ${d.gain_pb > 0 ? `Odhad: asi o ${String(d.gain_pb).replace(".", ",")} pb vyšší šance na výhru než s běžným buildem hrdiny za stejné souly.` : ""}</div>
+    ${phases.map(([t, lo, hi]) => { const l = d.steps.filter(s => s.t >= lo && s.t < hi); return l.length ? `<h3 class="ph">${t} <span class="muted">${sum(l).toLocaleString("cs")} soulů</span></h3>${steps(l)}` : ""; }).join("")}
+    ${d.record.length ? `<h3 class="ph">Vaše bilance proti nim</h3><table><thead><tr><th>Hrdina</th><th class="r">Výhry / hry</th><th class="r">Z toho na lince</th></tr></thead><tbody>
+      ${d.record.map(r => `<tr><td>${esc(r.hero)}${r.lane ? ' <span class="muted">(linka)</span>' : ""}</td><td class="r">${r.all[1]} / ${r.all[0]}</td><td class="r">${r.all[3]} / ${r.all[2]}</td></tr>`).join("")}</tbody></table>
+      <div class="note">Bilance je jen pro informaci. V datech se výsledky hráče proti určitému hrdinovi neopakují, takže build nemění.</div>` : ""}`;
+}
 
 // ---- můj build ----
 let BUILDS = {}, bHero = null;

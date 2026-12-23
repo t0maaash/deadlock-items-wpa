@@ -87,6 +87,7 @@ class Match:
 
     def state(self, t: float) -> tuple[list[dict], dict[int, float]]:
         players = [{"account_id": acc, "team": 2 + p["team"], "hero_id": p["hero_id"],
+                    "lane": p.get("assigned_lane"),
                     "net_worth": self.net_worth(acc, t), "kills": self.at(acc, "kills", t),
                     "deaths": self.at(acc, "deaths", t), "assists": self.at(acc, "assists", t),
                     "level": self.at(acc, "level", t), "hero_damage": self.at(acc, "player_damage", t),

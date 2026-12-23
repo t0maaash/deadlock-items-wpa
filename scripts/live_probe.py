@@ -28,6 +28,7 @@ PLAYER_SQL = """
 SELECT tick,
        "m_unEconAccountID" AS account_id,
        "m_iTeamNum" AS team,
+       "m_nOriginalLaneAssignment" AS lane,
        "m_PlayerDataGlobal__m_nHeroID" AS hero_id,
        "m_PlayerDataGlobal__m_iGoldNetWorth" AS net_worth,
        "m_PlayerDataGlobal__m_iGold" AS souls,

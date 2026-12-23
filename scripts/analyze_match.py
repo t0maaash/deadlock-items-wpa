@@ -25,6 +25,7 @@ import advisor  # noqa: E402
 import build_store  # noqa: E402
 import builds  # noqa: E402
 import gamelog  # noqa: E402
+import personal_model  # noqa: E402
 import postgame_analysis as pa  # noqa: E402
 from postgame_analysis import mmss  # noqa: E402
 
@@ -148,6 +149,10 @@ def main() -> None:
         print(f"{r['match_id']} přehodnocen" if args.rescore else text(r) + "\n")
     update_builds(a, ref)
     write_html()
+    try:   # nový zápas hned přidat do osobní zkušenosti (tempo, bilance, předměty)
+        personal_model.main()
+    except Exception as e:  # noqa: BLE001 – rozbor je hotový, kvůli tomuhle nesmí skončit chybou
+        print(f"osobní zkušenost se neobnovila: {e!r}")
 
 
 if __name__ == "__main__":

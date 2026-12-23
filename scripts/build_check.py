@@ -111,6 +111,7 @@ def score_alts(a: advisor.Assets, rows: pd.DataFrame, elig: pd.DataFrame, chunk:
     pro = pro[pro.item_id.isin(pos)]
     lift = np.zeros((256, 256, len(pos)), np.float32)
     lift[pro.hero_id, pro.enemy_id, pro.item_id.map(pos)] = np.clip(np.log(pro.lift), -1, 1)
+    team = pc.team_matrix(items, a.mu.team)
     need = DIR / "need.parquet"
     rows[["match_id", "account_id", "item_id", "t"]].to_parquet(need)
     con = connect()
@@ -133,7 +134,9 @@ def score_alts(a: advisor.Assets, rows: pd.DataFrame, elig: pd.DataFrame, chunk:
         hw = np.array([a.hero_wpa.get(k, a.global_wpa.get(k[1], 0.0)) for k in zip(hero, ids.tolist())])
         en = np.stack(part.enemy_heroes.to_numpy()).astype(int)
         p = lift[hero[:, None], en, pd.Series(ids).map(pos).to_numpy()[:, None]].sum(1)
-        return 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * a.model.predict(X) + advisor.PRO_W * p)
+        e = team[en, pd.Series(ids).map(pos).to_numpy()[:, None]].sum(1)
+        return 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * a.model.predict(X) + advisor.COMBO_W["team"] * e
+                      + advisor.PRO_W * p)
     hidden = {i: {i} | a.parts.get(i, set()) for i in items.index}
     for lo in range(0, len(df), chunk):
         part = df.iloc[lo:lo + chunk].reset_index(drop=True)

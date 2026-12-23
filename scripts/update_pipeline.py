@@ -223,6 +223,18 @@ def update_own(new_data: bool) -> None:
         run(PY, "scripts/refresh_models.py")
     except (Exception, SystemExit) as e:  # noqa: BLE001 – run() hlásí selhání přes SystemExit
         log(f"obnova modelů selhala ({e}); poradce dál používá předchozí, zkusí se při příštím spuštění")
+    if new_data:   # vliv soupeřů a podklady plánovače z nového okna; při selhání zůstanou předchozí
+        for script in ("scripts/build_matchups.py", "scripts/build_plan_data.py"):
+            try:
+                run(PY, script)
+            except (Exception, SystemExit) as e:  # noqa: BLE001
+                log(f"{script} selhal ({e}); zůstávají předchozí data")
+    if (ROOT / "data/postgame/history").exists():   # vlastní zkušenost: jen kdo si ji jednou zapnul (own_history.py)
+        try:
+            run(PY, "scripts/own_history.py")
+            run(PY, "scripts/personal_model.py")
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            log(f"vlastní historie se neobnovila ({e}); zůstává předchozí")
     if not new_data and (model.stat().st_mtime if model.exists() else 0) == before:
         return
     try:

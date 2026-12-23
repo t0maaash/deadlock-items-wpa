@@ -7,7 +7,8 @@ Rysy kontextu odpovídají přesně tréninku (scripts/build_context.py + script
 podíly net worth, K/D/A, útrata po slotech a tagech, hrozby, tagy nepřátelských hrdinů. Poškození za
 posledních ~5 min se počítá z historie stavů (`dmg_5min_ago`).
 
-Pořadí kandidátů: combo = 0,48 × WPA po hrdinech + 1,05 × kontextový model (fáze 3)
+Pořadí kandidátů: combo = 0,70 × WPA po hrdinech + 0,30 × kontextový model (fáze 3) + 0,66 × vliv nepřátel v týmu
+                 + 0,27 × vliv soupeřů na lince (nákupy do 9. min) + vlastní zkušenost (src/matchups.py)
                  + PRO_W × součet ln(lift) přes nepřátele (co top hráči s vaším hrdinou kupují proti nim),
 uvnitř tieru. Lift je z nákupů hráčů Ascendant/Eternus, viz load_pro().
 """
@@ -21,12 +22,18 @@ import joblib
 import numpy as np
 import pandas as pd
 
+import build_planner
+import matchups
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-COMBO_W = {"hero": 0.48, "ctx": 1.05}
-# 1 pb za jednotku ln(lift) a nepřítele. Kalibrace (scripts/pro_check.py): mezi dvojicemi předmět × nepřítel
-# odpovídá rozdílu ln(lift) 0,15 rozdíl WPA proti tomu nepříteli 0,13 pb, tj. ~0,9 pb na jednotku ln(lift).
-# Účinky nepřátel se sčítají (každý nepřítel mění WPA zvlášť), proto součet, ne průměr.
-PRO_W = 0.01
+# Společná regrese na zápasech, které složky neviděly (scripts/score_weights.py, reports/score_weights.csv, 23. 12. 2026):
+# hero 0,87 ± 0,08, ctx 0,38 ± 0,15, team 0,83 ± 0,18. lane 0,34 ± 0,24 na výhru není průkazné, na souly ano (z = 46).
+# Celek krát 0,8: nejlepší předmět je vždy zčásti šťastný odhad a 1 pb rozdílu ve skóre odpovídal 0,78 ± 0,10 pb výher.
+COMBO_W = {"hero": 0.70, "ctx": 0.30, "team": 0.66, "lane": 0.27}
+# Volba top hráčů: 0,16 pb za jednotku ln(lift) a nepřítele. Dřív 1 pb; vedle přímo změřeného vlivu nepřátel přidává
+# jen 0,20 ± 0,08, krát 0,8 (13,6 mil. nákupů na zápasech, ze kterých se vliv nepočítal).
+PRO_LIFT = 0.01   # jednotka: 1 pb za jednotku ln(lift) a nepřítele
+PRO_W = 0.0016
 SLOTS = ("weapon", "spirit", "vitality")
 EN_TAGS = ("sustain", "cc", "anti_heal", "anti_cc", "shred", "bullet_resist", "spirit_resist", "barrier", "invis")
 
@@ -45,6 +52,9 @@ class Assets:
     ctx_ref: dict[int, dict[str, float]]   # medián kontextu po 5min úsecích (scripts/build_live_models.py)
     pro: pd.DataFrame | None = None        # index (hero_id, enemy_id, item_id): lift, buys, m_vs
     pro_meta: dict | None = None
+    mu: matchups.Matchups = field(default_factory=matchups.Matchups)
+    plan: build_planner.Data | None = None
+    plan_cache: dict = field(default_factory=dict)
     parts: dict[int, set[int]] = field(default_factory=dict)   # předmět -> všechny jeho součástky (i nepřímé)
 
 
@@ -92,7 +102,16 @@ def load_assets(base: pathlib.Path = ROOT) -> Assets:
            for k, d in json.loads(ref_path.read_text(encoding="utf-8")).items()} if ref_path.exists() else {}
     pro, pro_meta = load_pro()
     return Assets(b["model"], list(b["ctx"]), tuple(b["item_tags"]), b["hero_codes"], items, heroes, hero_wpa,
-                  global_wpa, joblib.load(wp) if wp.exists() else None, ref, pro, pro_meta, load_parts())
+                  global_wpa, joblib.load(wp) if wp.exists() else None, ref, pro, pro_meta, matchups.load(base),
+                  build_planner.load(), parts=load_parts())
+
+
+def load_light() -> Assets:
+    """Jen to, co potřebuje plánovač buildu mimo hru (scripts/plan_build.py), bez modelů."""
+    pro, pro_meta = load_pro()
+    return Assets(None, [], (), {}, pd.read_csv(ROOT / "data/tags/items.csv").set_index("item_id"),
+                  pd.read_csv(ROOT / "data/tags/heroes.csv").set_index("hero_id"), {}, {}, None, {}, pro, pro_meta,
+                  matchups.load(), build_planner.load(), parts=load_parts())
 
 
 def pro_scores(a: Assets, hero: int, enemies: list[int], items: list[int]) -> pd.DataFrame:
@@ -224,8 +243,12 @@ def score_candidates(a: Assets, players: list[dict], me: int, t: float, dmg_5min
     enemies = [p["hero_id"] for p in players if p["team"] != mine["team"]]
     cand = cand.join(pro_scores(a, mine["hero_id"], enemies, list(cand.index)))
     cand["pro_w"] = pro_weight * cand.pro
-    cand["combo"] = COMBO_W["hero"] * cand.hero_wpa + COMBO_W["ctx"] * cand.ctx + cand.pro_w
-    for col in ("combo", "ctx", "hero_wpa", "sit", "pro_w"):
+    cand = cand.join(matchups.terms(a.mu, mine["hero_id"], enemies, matchups.lane_enemies(players, me), list(cand.index)))
+    if t >= a.mu.lane_until:
+        cand[["lane", "lane_souls"]] = 0.0
+    cand["vs"] = COMBO_W["team"] * cand.team + COMBO_W["lane"] * cand.lane
+    cand["combo"] = COMBO_W["hero"] * cand.hero_wpa + COMBO_W["ctx"] * cand.ctx + cand.vs + cand.personal + cand.pro_w
+    for col in ("combo", "ctx", "hero_wpa", "sit", "pro_w", "vs", "lane_souls", "personal"):
         cand[f"{col}_rel"] = cand[col] - cand.groupby("tier")[col].transform("mean")
     return cand, ctx
 
@@ -245,11 +268,52 @@ def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: d
                             "ctx_pb": round(100 * r.ctx_rel, 2), "sit_pb": round(100 * r.sit_rel, 2),
                             "pro_pb": round(100 * r.pro_w_rel, 2), "pro_lift": round(float(r.pro_top_lift), 2),
                             "pro_vs": a.heroes.name.get(int(r.pro_top_enemy), ""),
+                            "vs_pb": round(100 * r.vs_rel, 2), "lane_souls": round(float(r.lane_souls)),
+                            "own_pb": round(100 * r.personal_rel, 2),
                             "in_build": int(i) in in_build, "why": reasons(r, ctx, mine, a)}
                            for i, r in top.iterrows()]
-    return {"t": t, "me": me, "hero_id": mine["hero_id"], "win_prob": ctx["pre_wp"], "context": ctx,
+    lane = matchups.lane_enemies(players, me)
+    enemies = [p["hero_id"] for p in players if p["team"] != mine["team"]]
+    key = (me, tuple(sorted(mine["items"])), tuple(sorted(enemies)), tuple(sorted(lane)), int(t // 60))
+    if key not in a.plan_cache:   # plán stačí přepočítat po nákupu a jednou za minutu
+        a.plan_cache.clear()
+        a.plan_cache[key] = match_plan(a, mine["hero_id"], enemies, lane, mine["items"], t, mine["net_worth"],
+                                       (COMBO_W["ctx"] * cand.sit_rel).to_dict())
+    return {"t": t, "me": me, "lane": [a.heroes.name.get(e, str(e)) for e in lane], "match_plan": a.plan_cache[key], "hero_id": mine["hero_id"], "win_prob": ctx["pre_wp"], "context": ctx,
             "pro_meta": a.pro_meta, "pro_weight": pro_weight,
             "build_plan": build_plan(a, cand, ctx, mine, build, t) if build else None, "recs": recs, "threats": threats(a, players, mine, dmg_5min_ago), "enemy_profile": enemy_profile(ctx)}
+
+
+def match_plan(a: Assets, hero: int, enemies: list[int], lane: list[int], owned: list[int] | None = None, t: float = 0.0,
+               nw: float | None = None, situation: dict[int, float] | None = None) -> dict | None:
+    """Build s nejvyšší očekávanou šancí na výhru proti těmto soupeřům za souly, které hráč bude mít (src/build_planner.py)."""
+    if a.plan is None:
+        return None
+    ids = list(a.items.index)
+    m = matchups.terms(a.mu, hero, enemies, lane, ids)
+    pro = pro_scores(a, hero, enemies, ids).pro
+    extra = COMBO_W["team"] * m.team + m.personal + PRO_W * pro + pd.Series(situation or {}, dtype=float).reindex(ids).fillna(0.0)
+    own = (a.mu.me.get("pace") or {}).get(str(hero)) or (a.mu.me.get("pace") or {}).get("all")
+    pace = tuple(np.array(own, float).T) if own else build_planner.pace_of(a.plan, hero)
+    p = build_planner.plan(a.plan, a.items, a.parts, hero, pace, extra.to_dict(), (COMBO_W["lane"] * m.lane).to_dict(),
+                           a.mu.lane_until, owned, t, nw)
+    if p is None:
+        return None
+    for s in p["steps"]:
+        r = m.loc[s["item_id"]]
+        s["why"] = versus(a, r, early=s["t"] < a.mu.lane_until)
+    p["own_pace"] = bool(own)
+    return p
+
+
+def versus(a: Assets, r: pd.Series, early: bool) -> list[str]:
+    """Proč předmět proti těmto soupeřům: největší vliv jednoho nepřítele a souly na lince."""
+    out = []
+    if early and abs(r.lane_souls) >= 25:
+        out.append(f"na lince proti těmto soupeřům {r.lane_souls:+.0f} soulů")
+    if r.vs_top_b >= 0.002 and r.vs_top in a.heroes.index:
+        out.append(f"proti {a.heroes.at[int(r.vs_top), 'name']} vychází o {100 * r.vs_top_b:.1f} pb líp než jinde".replace(".", ","))
+    return out
 
 
 BUILD_SAME_PB = 1.0      # menší rozdíl skóre = stejně dobrá volba (stejná hranice jako v rozboru po zápase)
@@ -288,7 +352,7 @@ def build_plan(a: Assets, cand: pd.DataFrame, ctx: dict, mine: dict, build: dict
 
 def reasons(r: pd.Series, c: dict[str, float], mine: dict, a: Assets | None = None) -> list[str]:
     """Důvody ověřené ve fázi 3 (typ poškození → odolnost, tier-4 anti-heal v pozdní hře) + volba top hráčů."""
-    out = []
+    out = versus(a, r, early=True) if a is not None else []   # po konci linky jsou souly na lince vynulované
     if a is not None and r.pro_top_lift >= 1.3 and r.pro_top_enemy in a.heroes.index:
         out.append(f"top hráči s {a.heroes.at[mine['hero_id'], 'name'] if mine['hero_id'] in a.heroes.index else 'tvým hrdinou'}"
                    f" to proti {a.heroes.at[r.pro_top_enemy, 'name']} kupují {r.pro_top_lift:.1f}× častěji")

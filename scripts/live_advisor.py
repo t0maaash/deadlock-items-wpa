@@ -194,7 +194,7 @@ def follow(a: advisor.Assets, match_id: int, me: int | None, base: dict, start_t
             state = []
             for p in ps:
                 acc = p["account_id"]
-                state.append({"account_id": acc, "team": p["team"], "hero_id": p["hero_id"],
+                state.append({"account_id": acc, "team": p["team"], "hero_id": p["hero_id"], "lane": p.get("lane"),
                               "net_worth": p["net_worth"] or 0, "kills": p["kills"] or 0, "deaths": p["deaths"] or 0,
                               "assists": p["assists"] or 0, "level": p["level"] or 0,
                               "hero_damage": p["hero_damage"] or 0,
@@ -281,8 +281,8 @@ def main() -> None:
     ap.add_argument("--stall-seconds", type=float, default=45.0)
     ap.add_argument("--once", action="store_true", help="po jednom zápase skončit")
     ap.add_argument("--top-n", type=int, default=6, help="kolik předmětů ukázat v každém tieru")
-    ap.add_argument("--pro-weight", type=float, default=1.0,
-                    help="váha volby top hráčů v pb za jednotku ln(lift); 0 = vypnout, 2 = dvojnásobná")
+    ap.add_argument("--pro-weight", type=float, default=100 * advisor.PRO_W,
+                    help="váha volby top hráčů v pb za jednotku ln(lift); 0 = vypnout")
     args = ap.parse_args()
     OPTS.update(top_n=args.top_n, pro_weight=args.pro_weight / 100)
 
