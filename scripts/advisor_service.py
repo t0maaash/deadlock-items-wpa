@@ -11,6 +11,8 @@ Na portu 8765 odpovídá stránkou. Když je otevřená a běží Deadlock, spus
 127.0.0.1:8764) a předává jeho data. Poradce vypne, když stránku IDLE_S nikdo nečte (rozběhnutý zápas nechá
 doběhnout) nebo IDLE_S po vypnutí hry. Sám používá jen standardní knihovnu, takže nečinný skoro nic nestojí.
 Log poradce: data/live/advisor_service.log.
+
+Vedle toho si zapisuje vaše zápasy a po dohrání stahuje jejich data (scripts/postgame.py), i když stránka není otevřená.
 """
 from __future__ import annotations
 
@@ -38,6 +40,7 @@ PAGE_FRESH_S = 30   # stránka se ptá každých 5 s; po tolika sekundách bez d
 
 GAME_EXE = "deadlock.exe"
 GAME_CHECK_S = 5
+COLLECT_S = 20
 GAME_GONE_S = 15      # režim --with-game: tak dlouho po vypnutí hry skončit
 GAME_START_S = 600    # ...a tak dlouho čekat, než se hra poprvé objeví (Steam ji může nejdřív aktualizovat)
 
@@ -92,6 +95,7 @@ class Service:
         self.retry_at = 0.0
         self.checked = False   # už víme, jestli hra běží?
         self.with_game = with_game
+        self.collect_error: str | None = None
         self.game_until = time.time() + GAME_START_S
         self.quit = threading.Event()
         self.wake = threading.Event()
@@ -156,6 +160,23 @@ class Service:
             self.wake.wait(GAME_CHECK_S)
             self.wake.clear()
         self.stop()
+
+    def collect(self) -> None:
+        """Vlastní vlákno: stahování může trvat a nesmí zdržovat stránku ani poradce."""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import postgame   # až tady: chyba v něm nesmí zabránit spuštění hry (--game) ani poradce
+        c = postgame.Collector()
+        while not self.quit.is_set():
+            try:
+                c.step()
+                self.collect_error = None
+            except (Exception, SystemExit) as e:  # noqa: BLE001 – spouštěč musí běžet dál
+                if repr(e) != self.collect_error:
+                    self.collect_error = repr(e)
+                    postgame.DIR.mkdir(parents=True, exist_ok=True)
+                    with (postgame.DIR / "errors.log").open("a", encoding="utf-8") as f:
+                        f.write(f"{time.strftime('%F %T')} {e!r}\n")
+            self.quit.wait(COLLECT_S)
 
     def state(self) -> dict:
         if time.time() - self.last_page > PAGE_FRESH_S:
@@ -256,6 +277,7 @@ def main() -> None:
     ap.add_argument("--idle", type=float, default=IDLE_S, help="po kolika s bez stránky poradce vypnout")
     ap.add_argument("--any-time", action="store_true", help="test: nečekat na spuštěný Deadlock")
     ap.add_argument("--with-game", action="store_true", help="skončit po vypnutí hry (používá --game)")
+    ap.add_argument("--no-collect", action="store_true", help="nestahovat data vlastních zápasů")
     ap.add_argument("child_args", nargs="*", help="za -- volby pro live_advisor.py, např. -- --top-n 8")
     args = ap.parse_args()
     if sys.stdout is None:   # pythonw nemá konzoli
@@ -277,6 +299,8 @@ def main() -> None:
                 raise SystemExit(f"port {args.port} je obsazený – spouštěč nebo poradce už běží")
             time.sleep(1)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if not args.no_collect:
+        threading.Thread(target=svc.collect, daemon=True).start()
     print(f"spouštěč běží: http://localhost:{args.port}", flush=True)
     try:
         svc.loop()

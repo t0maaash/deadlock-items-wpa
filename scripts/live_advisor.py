@@ -18,7 +18,6 @@ import ctypes
 import json
 import os
 import pathlib
-import re
 import socket
 import sys
 import threading
@@ -31,11 +30,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import advisor  # noqa: E402
+from gamelog import END_RE, GAME, account_id, log_event  # noqa: E402
 from live_probe import API, CLOCK_SQL, PLAYER_SQL, TICKRATE, decode_upgrade, pick_match, sse  # noqa: E402
 
-GAME = pathlib.Path(r"C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game\citadel")
-MATCH_RE = re.compile(r"match_id=(\d+)")
-END_RE = re.compile(r"Lobby \d+ for Match (\d+) destroyed")
 STATE: dict = {"status": "startuji", "updated": None, "rec": None, "match_id": None, "delay_s": None}
 LOCK = threading.Lock()
 OPTS = {"top_n": 6, "pro_weight": advisor.PRO_W}
@@ -44,23 +41,6 @@ OPTS = {"top_n": 6, "pro_weight": advisor.PRO_W}
 def set_state(**kw) -> None:
     with LOCK:
         STATE.update(kw, updated=time.time())
-
-
-def account_id() -> int:
-    files = sorted(GAME.glob("account_*.stats"), key=lambda p: p.stat().st_mtime)
-    if not files:
-        raise SystemExit(f"v {GAME} není account_*.stats; zadejte --account")
-    return int(files[-1].stem.split("_")[1])
-
-
-def log_event(line: bytes) -> tuple[str, int] | None:
-    """Událost z řádku console.log: ("join", zápas), ("end", zápas) nebo ("exit", 0) při vypnutí hry."""
-    text = line.decode("utf-8", "replace")
-    if m := END_RE.search(text):
-        return "end", int(m.group(1))
-    if m := MATCH_RE.search(text):
-        return "join", int(m.group(1))
-    return ("exit", 0) if "Source2Shutdown" in text else None
 
 
 def wait_for_match(stop: threading.Event, after: int = 0) -> tuple[int, int] | None:

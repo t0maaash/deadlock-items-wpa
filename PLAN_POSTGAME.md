@@ -1,6 +1,6 @@
 # Plán: rozbor po zápase a úpravy vlastních buildů
 
-Stav: návrh z 23. 12. 2026, zatím nic z toho není naprogramované.
+Stav: fáze A hotová 23. 12. 2026, fáze B–E zatím ne.
 
 **Cíl:** po dohrání zápasu se na stránce poradce objeví rozbor nákupů. Z něj a z předchozích her poradce navrhne úpravy
 vašeho buildu pro daného hrdinu. Změna platí, až ji potvrdíte.
@@ -77,11 +77,25 @@ Z vašich vlastních her účinek průkazně ověřit nepůjde, bude jich málo.
 
 | Fáze | Obsah | Hotovo, když |
 |---|---|---|
-| **A. Data** | Seznam vlastních zápasů, stahování s opakováním, změřit za jak dlouho po hře jsou data a jak často chybí. | Nový zápas se stáhne sám. Go/no-go: data chodí dost rychle a spolehlivě. |
+| **A. Data** | Seznam vlastních zápasů, stahování s opakováním, změřit za jak dlouho po hře jsou data a jak často chybí. | Nový zápas se stáhne sám. Go/no-go: data chodí dost rychle a spolehlivě. **Hotovo 23. 12.: go** (výsledky níže). |
 | **B. Rozbor** | Výpočet z části 3, kontroly 1 a 2, zpětně vaše 4 zápasy. | Rozbor vašich posledních her sedí s tím, co si z nich pamatujete. |
 | **C. Stránka** | Záložka Poslední zápas. | Po hře se rozbor objeví bez příkazu. |
 | **D. Build** | Výchozí build, návrhy výměn, kontroly 3 a 4, záložka Můj build, verze. | Kontrola 3 vyšla a návrhy jdou přijmout i vrátit. |
 | **E. Propojení** | Označení buildu v živém poradci, přepočet po patchi v denní aktualizaci. | Živé doporučení a build si neodporují bez vysvětlení. |
+
+### Výsledek fáze A (23. 12.)
+
+`scripts/postgame.py`, na pozadí ho pouští spouštěč `advisor_service.py`. Testy: `scripts/test_postgame.py`.
+
+- **Pokrytí:** staženo 11 z 12 zápasů nalezených v logu hry a v logech poradce (18.–23. 12.). Chybí 158385914
+  (21. 12. 19:58, další zápas začal o pár minut později), takže se nejspíš vůbec nerozehrál. Zkouší se dál 14 dní.
+- **Rychlost:** změřená zatím na jednom zápase (159550246): konec 18:43:19, v 18:46:30 data ještě nebyla, v 18:47:32 ano,
+  tedy 3–4 min. Těsně předtím šel dotaz, při kterém si API zápas vyžádá od Steamu, a mohl to urychlit. Rozsah se od teď
+  ukládá u každého zápasu.
+- **Obsah:** všech 11 má 12 hráčů, nákupy, smrti a poškození po hráčích. Průběžné statistiky jsou po 3–5 min,
+  takže souly v okamžiku nákupu bude nutné dopočítat mezi vzorky.
+- **Zvolený build:** známý u 9 z 11 zápasů.
+- **Hrdinové:** Infernus 6 her, Vindicta 4, Grey Talon 1.
 
 Zápis přímo do hry není součástí plánu. Vrátit se k němu má smysl, jen pokud se objeví oficiální cesta.
 

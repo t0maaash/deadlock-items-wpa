@@ -37,6 +37,9 @@ Plán a výsledky: [PLAN_LIVE.md](PLAN_LIVE.md), reporty fází 0–4 v `reports
    povolení ve firewallu). Tím se poradce sám zapne, i uprostřed zápasu. Vypne se 10 min po zavření stránky
    (rozběhnutý zápas doběhne) nebo po vypnutí hry.
 
+Spouštěč si také zapisuje vaše zápasy a po dohrání stahuje jejich data do `data/postgame/` (jen místně, základ pro rozbor
+po zápase, viz [PLAN_POSTGAME.md](PLAN_POSTGAME.md)). Přehled: `.venv/Scripts/python scripts/postgame.py`.
+
 Ručně bez spouštěče: `.venv/Scripts/python scripts/live_advisor.py` (nejdřív spouštěč vypnout, používá stejný port).
 
 Poradce sám najde zápas v `console.log`, čte veřejný divácký přenos přes deadlock-api (zpoždění ~2 min, nic nečte z paměti
