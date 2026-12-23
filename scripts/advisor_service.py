@@ -12,7 +12,8 @@ Na portu 8765 odpovídá stránkou. Když je otevřená a běží Deadlock, spus
 doběhnout) nebo IDLE_S po vypnutí hry. Sám používá jen standardní knihovnu, takže nečinný skoro nic nestojí.
 Log poradce: data/live/advisor_service.log.
 
-Vedle toho si zapisuje vaše zápasy a po dohrání stahuje jejich data (scripts/postgame.py), i když stránka není otevřená.
+Vedle toho si zapisuje vaše zápasy a po dohrání stahuje jejich data (scripts/postgame.py), i když stránka není otevřená. Každý
+nový zápas rozebere scripts/analyze_match.py a stránka ho ukáže v záložce Poslední zápas (/matches, /match/<id>).
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ PAGE = ROOT / "src/advisor_page.html"
 LOG = ROOT / "data/live/advisor_service.log"
 PY = ROOT / ".venv/Scripts/python.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+POST = ROOT / "data/postgame"
+WAIT_SHOWN_S = 3 * 3600   # jak dlouho na stránce psát, že se čeká na data
 IDLE_S = 600
 PAGE_FRESH_S = 30   # stránka se ptá každých 5 s; po tolika sekundách bez dotazu je zavřená
 
@@ -96,6 +99,7 @@ class Service:
         self.checked = False   # už víme, jestli hra běží?
         self.with_game = with_game
         self.collect_error: str | None = None
+        self.analyze_at = 0.0
         self.game_until = time.time() + GAME_START_S
         self.quit = threading.Event()
         self.wake = threading.Event()
@@ -161,6 +165,21 @@ class Service:
             self.wake.clear()
         self.stop()
 
+    def analyze(self) -> None:
+        """Rozebere stažené zápasy bez rozboru. Jako samostatný proces, aby spouštěč zůstal malý."""
+        todo = {f.name.split(".")[0] for f in (POST / "raw").glob("*.json.gz")}
+        todo -= {f.stem for f in (POST / "analysis").glob("*.json")}
+        if not todo or time.time() < self.analyze_at:
+            return
+        self.analyze_at = time.time() + 600   # kdyby rozbor padal, nezkoušet to pořád dokola
+        r = subprocess.run([str(PY), str(ROOT / "scripts/analyze_match.py")], cwd=ROOT, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300,
+                           creationflags=NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        if r.returncode:
+            raise RuntimeError("rozbor selhal: " + r.stderr.decode("utf-8", "replace").strip()[-400:])
+        self.analyze_at = 0.0
+
     def collect(self) -> None:
         """Vlastní vlákno: stahování může trvat a nesmí zdržovat stránku ani poradce."""
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -169,6 +188,7 @@ class Service:
         while not self.quit.is_set():
             try:
                 c.step()
+                self.analyze()
                 self.collect_error = None
             except (Exception, SystemExit) as e:  # noqa: BLE001 – spouštěč musí běžet dál
                 if repr(e) != self.collect_error:
@@ -192,6 +212,28 @@ class Service:
         return {"status": "Deadlock neběží – poradce se zapne sám, jakmile spustíte hru", "rec": None}
 
 
+def match_list() -> dict:
+    """Rozebrané zápasy od nejnovějšího a kolik se jich ještě čeká (hraje se / data nedorazila)."""
+    done, waiting = [], []
+    for f in sorted((POST / "analysis").glob("*.json"), key=lambda f: -int(f.stem)):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if "skipped" not in d:
+            done.append({k: d[k] for k in ("match_id", "start_time", "hero", "won")})
+    have = {f.stem for f in (POST / "analysis").glob("*.json")}
+    try:
+        known = json.loads((POST / "matches.json").read_text(encoding="utf-8"))["matches"]
+    except (OSError, ValueError, KeyError):
+        known = {}
+    for mid, m in known.items():
+        ended = m.get("ended_at") or m.get("joined_at") or 0
+        if mid not in have and (m["status"] == "hotovo" or
+                                (m["status"] == "čeká na data" and time.time() - ended < WAIT_SHOWN_S)):
+            waiting.append({"match_id": int(mid), "ended_at": ended,
+                            "status": "počítám rozbor" if m["status"] == "hotovo" else "čekám na data zápasu"})
+    playing = any(m["status"] == "hraje se" for m in known.values())
+    return {"matches": done, "waiting": sorted(waiting, key=lambda w: -w["match_id"]), "playing": playing}
+
+
 class Server(ThreadingHTTPServer):
     allow_reuse_address = False
     daemon_threads = True
@@ -210,6 +252,10 @@ def make_handler(svc: Service):
             path = self.path.split("?")[0]
             if path == "/state":
                 self.reply(json.dumps(svc.state()).encode(), "application/json")
+            elif path == "/matches":
+                self.reply(json.dumps(match_list()).encode(), "application/json")
+            elif path.startswith("/match/") and path[7:].isdigit() and (POST / f"analysis/{path[7:]}.json").exists():
+                self.reply((POST / f"analysis/{path[7:]}.json").read_bytes(), "application/json")
             elif path == "/":
                 self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
             else:

@@ -36,6 +36,23 @@
   .bar div { height:100%; }
   .legend { display:flex; gap:14px; font-size:12.5px; color:var(--muted); }
   .status { padding:24px 16px; color:var(--muted); }
+  nav { display:flex; gap:4px; padding:8px 12px 0; border-bottom:1px solid var(--line); }
+  nav button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-weight:600;
+               padding:8px 12px; min-height:44px; cursor:pointer; }
+  nav button[aria-selected=true] { color:var(--text); border-bottom-color:#3987e5; }
+  nav button:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid #3987e5; outline-offset:-2px; }
+  .new { display:inline-block; margin-left:6px; padding:0 6px; border-radius:9px; font-size:11px; background:#3987e5; color:#fff; }
+  .wide { grid-column:1 / -1; }
+  .m-head { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
+  .m-head b { font-size:19px; }
+  select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit; padding:8px; min-height:44px; max-width:100%; }
+  .take { margin:10px 0 0; padding-left:18px; } .take li { margin:5px 0; }
+  .scroll { overflow-x:auto; }
+  .chart { position:relative; } .chart svg { display:block; width:100%; height:auto; touch-action:pan-y; }
+  .tip { position:absolute; pointer-events:none; background:#0b0d10; border:1px solid var(--line); border-radius:6px;
+         padding:5px 8px; font-size:12.5px; white-space:nowrap; transform:translate(-50%, 0); top:0; }
+  summary { cursor:pointer; padding:8px 0; min-height:44px; display:flex; align-items:center; color:var(--muted); }
+  summary::before { content:"▸"; margin-right:6px; } details[open] summary::before { content:"▾"; }
   footer { padding:8px 16px 16px; font-size:12px; color:var(--muted); }
 </style>
 </head>
@@ -44,6 +61,18 @@
   <h1 id="title">Poradce předmětů</h1>
   <span id="meta" class="muted"></span>
 </header>
+<nav role="tablist">
+  <button role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">Živě</button>
+  <button role="tab" id="tab-match" aria-selected="false" aria-controls="view-match">Poslední zápas</button>
+</nav>
+<div id="view-match" role="tabpanel" aria-labelledby="tab-match" hidden>
+  <div id="m-wait" class="status" hidden></div>
+  <main id="match"></main>
+  <footer>Ztráta = o kolik procentních bodů (pb) šance na výhru vycházel nákup hůř než nejlepší volba ve stejném tieru.
+  Je to odhad z průměru mnoha zápasů, ne důkaz, že by jiný nákup tuhle hru vyhrál. Každý předmět se hodnotí zvlášť, bez souhry
+  celého buildu. Šance na výhru je mezi snímky (po 3–5 min) dopočítaná.</footer>
+</div>
+<div id="view-live" role="tabpanel" aria-labelledby="tab-live">
 <div id="status" class="status">Načítám…</div>
 <main id="main" hidden>
   <section><h2>Co koupit dál</h2><div id="recs"></div></section>
@@ -61,6 +90,8 @@
   vašim nepřátelům (body proti průměru tieru). <span id="pro-meta"></span>
   Důvody ukazují jen souvislosti ověřené v datech. Přenos má zpoždění ~2 min. Anti-CC a CC jsou jen informativní.
 </footer>
+</div>
+<script>window.EMBED = null;</script>
 <script>
 const pct = x => (x == null || isNaN(x)) ? "–" : Math.round(100 * x) + " %";
 const pb = x => (x > 0 ? "+" : "") + x.toFixed(1);
@@ -68,20 +99,22 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const TIER = {1:"Tier 1 (800)", 2:"Tier 2 (1 600)", 3:"Tier 3 (3 200)", 4:"Tier 4 (6 400)"};
 
+let LIVE = false;
 async function tick() {
   let st;
   try { st = await (await fetch("state", {cache:"no-store"})).json(); }
   catch (e) { document.getElementById("status").textContent = "Poradce neodpovídá – je počítač zapnutý a běží spouštěč (scripts/advisor_service.py)?"; return; }
   const rec = st.rec;
+  LIVE = st.status === "živě";
   const statusEl = document.getElementById("status"), mainEl = document.getElementById("main");
   if (!rec) { statusEl.hidden = false; statusEl.textContent = st.status; mainEl.hidden = true; return; }
   statusEl.hidden = st.status === "živě"; statusEl.textContent = st.status; mainEl.hidden = false;
   const hero = (st.hero_names || {})[rec.hero_id] || ("hrdina " + rec.hero_id);
-  document.getElementById("title").textContent = hero;
+  TITLE.live = hero; showTitle();
   const age = st.updated ? Math.round(Date.now() / 1000 - st.updated) : null;
-  document.getElementById("meta").textContent =
-    `zápas ${st.match_id} · ${mmss(rec.t)} · šance na výhru ${pct(rec.win_prob)}` +
+  TITLE.meta = `zápas ${st.match_id} · ${mmss(rec.t)} · šance na výhru ${pct(rec.win_prob)}` +
     (st.delay_s ? ` · zpoždění ${Math.round(st.delay_s)} s` : "") + (age != null && age > 30 ? ` · data stará ${age} s` : "");
+  showTitle();
 
   const tiers = Object.keys(rec.recs).map(Number).filter(t => !(t === 1 && rec.t > 900)).sort((a, b) => b - a);
   document.getElementById("recs").innerHTML = tiers.map(t => `
@@ -119,7 +152,164 @@ async function tick() {
       <tr><td>Hard-CC schopnosti hrdinů</td><td class="r">${e.hard_cc_abilities}</td></tr>
     </table>`;
 }
-tick(); setInterval(tick, 5000);
+
+// ---- záložky ----
+const $ = id => document.getElementById(id);
+const TITLE = {live:"Poradce předmětů", meta:""};
+let view = "live", autoOpened = false;
+function showTitle() {
+  $("title").textContent = view === "live" ? TITLE.live : "Rozbor zápasu";
+  $("meta").textContent = view === "live" ? TITLE.meta : "";
+}
+function show(v) {
+  view = v;
+  for (const k of ["live", "match"]) { $("view-" + k).hidden = k !== v; $("tab-" + k).setAttribute("aria-selected", k === v); }
+  if (v === "match" && current) { markSeen(newest); drawCurve(current); }
+  showTitle(); badge();
+}
+$("tab-live").onclick = () => { autoOpened = false; show("live"); };
+$("tab-match").onclick = () => { autoOpened = false; show("match"); };
+
+// ---- rozbor zápasu ----
+let matches = [], current = null, newest = null, known = null, chosen = false;
+const seenKey = "deadlock-rozbor-videno";
+let seenMem = null;
+function seen() { try { return localStorage.getItem(seenKey); } catch (e) { return seenMem; } }
+function markSeen(id) { seenMem = String(id); try { localStorage.setItem(seenKey, id); } catch (e) {} badge(); }
+function badge() {
+  const isNew = newest && String(newest) !== seen() && view !== "match";
+  $("tab-match").innerHTML = "Poslední zápas" + (isNew ? '<span class="new">nový</span>' : "");
+}
+const when = s => new Date(1000 * s).toLocaleString("cs", {day:"numeric", month:"numeric", hour:"numeric", minute:"2-digit"});
+const int = x => Math.round(x).toLocaleString("cs");
+const loss = x => x.toFixed(1).replace(".", ",");
+
+async function matchTick() {
+  let l;
+  try {
+    const r = await fetch("matches", {cache:"no-store"});
+    if (!r.ok) throw 0;
+    l = await r.json();
+  } catch (e) {
+    if (!current) { $("m-wait").hidden = false; $("m-wait").textContent = "Rozbor teď není dostupný. Vypněte a znovu zapněte Deadlock, aby se načetla nová verze spouštěče."; }
+    return;
+  }
+  const w = l.waiting[0];
+  $("m-wait").hidden = !w && l.matches.length > 0;
+  $("m-wait").textContent = w ? `Zápas ${w.match_id}: ${w.status}. Rozbor se tu objeví sám, obvykle do pár minut po konci.`
+                              : "Zatím žádný rozebraný zápas. Po dohrání se tu objeví sám.";
+  const top = l.matches.length ? l.matches[0].match_id : null;
+  const changed = top !== newest || l.matches.length !== matches.length;
+  matches = l.matches; newest = top;
+  if (top && (changed || !current)) {
+    if (!chosen || top !== known) { chosen = false; await openMatch(top); } else renderPicker();
+    // nový rozbor, když se zrovna nehraje: otevřít rovnou
+    if (known !== null && top !== known && !LIVE && !l.playing && view === "live") { show("match"); autoOpened = true; }
+  }
+  if (known === null || top) known = top;
+  if ((LIVE || l.playing) && autoOpened) { autoOpened = false; show("live"); }
+  badge();
+}
+async function openMatch(id) {
+  let m;
+  if (window.EMBED) m = window.EMBED[id];
+  else try {
+    const r = await fetch("match/" + id, {cache:"no-store"});
+    if (!r.ok) return;
+    m = await r.json();
+  } catch (e) { return; }
+  current = m; renderMatch(m);
+  if (view === "match") markSeen(newest);
+}
+function renderPicker() {
+  const s = $("pick"); if (!s) return;
+  s.innerHTML = matches.map(m => `<option value="${m.match_id}"${m.match_id === current.match_id ? " selected" : ""}>${when(m.start_time)} · ${esc(m.hero)} · ${m.won ? "výhra" : "prohra"}</option>`).join("");
+  s.onchange = () => { chosen = Number(s.value) !== newest; openMatch(Number(s.value)); };
+}
+const buyRow = (b, weak) => `
+  <div class="item ${b.slot}">
+    <span class="name">${esc(b.name)}</span><span class="score">${mmss(b.t)}</span>
+    <span class="why">${b.rank}. nejlepší z ${b.n} v tieru ${b.tier} · ztráta ${loss(b.gap)} pb${b.why.length && !weak ? " · " + b.why.map(esc).join(" · ") : ""}</span>
+    ${weak && b.better.length ? `<span class="why">Lepší volba: ${b.better.slice(0, 2).map(x => `<b>${esc(x.name)}</b>${x.why.length ? " (" + esc(x.why[0]) + ")" : ""}`).join(" nebo ")}</span>` : ""}
+  </div>`;
+function level(p, moreIsBad) {   // slovní zařazení mezi hráči stejného hrdiny
+  const w = p >= 80 ? "hodně" : p >= 60 ? "nad průměrem" : p > 40 ? "běžné" : p > 20 ? "pod průměrem" : "málo";
+  const bad = moreIsBad ? p >= 80 : p <= 20, good = moreIsBad ? p <= 20 : p >= 80;
+  return `<span class="${moreIsBad === null ? "" : bad ? "neg" : good ? "pos" : ""}">${w}</span>`;
+}
+function renderMatch(m) {
+  const q = m.quality, d = m.damage, B = m.buys;
+  const marks = [540, 900, 1500, 2100].map(t => m.bench.find(b => b.t === t)).filter(Boolean);
+  const last = m.bench[m.bench.length - 1];
+  if (last && !marks.includes(last)) marks.push(last);
+  const def = k => d.defence[k].length ? d.defence[k].map(x => `${esc(x.name)} (${mmss(x.t)})`).join(", ") : "žádná";
+  const kills = m.deaths.length;
+  $("match").innerHTML = `
+  <section class="wide">
+    <div class="m-head"><div><b>${esc(m.hero)}: ${m.won ? "výhra" : "prohra"}</b>
+      <div class="muted">${mmss(m.duration_s)} · K/D/A ${m.kda.join("/")} · proti: ${m.enemies.map(esc).join(", ")}</div></div>
+      <select id="pick" aria-label="Vybrat zápas"></select></div>
+    <ul class="take">${m.takeaways.length ? m.takeaways.map(x => `<li>${esc(x)}</li>`).join("") : "<li>Nic výrazně nevyčnívá, nákupy i farma byly v normě.</li>"}</ul>
+    ${q.better_than != null ? `<div class="note">Nákupy celkem: lepší než u ${q.better_than} % hráčů${q.vs_hero ? " stejného hrdiny" : ""}, průměrná ztráta ${loss(q.gap)} pb na nákup.</div>` : ""}
+  </section>
+  <section class="wide"><h2>Šance na výhru</h2><div class="chart" id="curve"></div>
+    <div class="legend"><span><span style="color:#3987e5">━</span> odhad šance vašeho týmu</span>${kills ? `<span><span class="neg">▼</span> vaše smrt</span>` : ""}</div></section>
+  <section><h2>Nejslabší nákupy</h2>${m.weak.length ? m.weak.map(i => buyRow(B[i], true)).join("") : `<div class="muted">Žádný výrazně slabý nákup.</div>`}</section>
+  <section><h2>Nejlepší nákupy</h2>${m.good.length ? m.good.map(i => buyRow(B[i], false)).join("") : `<div class="muted">Žádný nákup se nedostal mezi nejlepší volby.</div>`}</section>
+  <section><h2>Kdo vás poškozoval</h2>
+    <table><thead><tr><th>Hrdina</th><th class="r">Podíl</th><th class="r">Bullet</th><th class="r">Spirit</th><th class="r">Zabil vás</th></tr></thead><tbody>
+    ${d.enemies.map(e => `<tr><td>${esc(e.hero)}</td><td class="r">${pct(e.share)}</td><td class="r">${pct(e.bullet)}</td><td class="r">${pct(e.spirit)}</td><td class="r">${e.kills}×</td></tr>`).join("")}
+    <tr><td><b>Celkem</b></td><td class="r">${int(d.total)}</td><td class="r">${pct(d.types.bullet)}</td><td class="r">${pct(d.types.spirit)}</td><td class="r">${d.enemies.reduce((s, e) => s + e.kills, 0)}×</td></tr></tbody></table>
+    <div class="note">Obrana proti bullet: ${def("bullet")}<br>Obrana proti spirit: ${def("spirit")}</div></section>
+  <section><h2>Souly a smrti proti hráčům stejného hrdiny</h2><div class="scroll">
+    <table><thead><tr><th>Minuta</th><th class="r">Souly</th><th class="r">Neutracené</th><th class="r">Smrti</th></tr></thead><tbody>
+    ${marks.map(b => `<tr><td>${b.t / 60}.</td>` + [["net_worth", false], ["unspent", true], ["deaths", true]].map(([k, bad]) =>
+      `<td class="r">${int(b[k].v)}<br><span class="muted">obvykle ${int(b[k].median)}</span><br>${level(b[k].pct, bad)}</td>`).join("") + "</tr>").join("")}</tbody></table></div></section>
+  <section><h2>Kdy jste koupili důležité předměty</h2>
+    ${m.timing.length ? `<table><thead><tr><th>Předmět</th><th class="r">Vy</th><th class="r">Obvykle</th><th class="r"></th></tr></thead><tbody>
+    ${m.timing.map(x => `<tr><td>${esc(x.name)}</td><td class="r">${mmss(x.t)}</td><td class="r">${mmss(x.median)}</td><td class="r">${x.pct >= 75 ? '<span class="neg">pozdě</span>' : x.pct <= 25 ? '<span class="pos">brzy</span>' : "běžně"}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="muted">Žádný předmět tieru 3 nebo 4.</div>`}</section>
+  <section class="wide"><details><summary>Všechny nákupy (${B.length})</summary><div class="scroll"><table>
+    <thead><tr><th>Čas</th><th>Předmět</th><th class="r">Tier</th><th class="r">Pořadí</th><th class="r">Ztráta</th><th>Nejlepší volba</th></tr></thead><tbody>
+    ${B.map(b => `<tr><td>${mmss(b.t)}</td><td>${esc(b.name)}${b.into ? ` <span class="muted">→ ${esc(b.into)}</span>` : ""}</td><td class="r">${b.tier}</td><td class="r">${b.rank}/${b.n}</td><td class="r">${loss(b.gap)} pb</td><td>${b.better.length ? esc(b.better[0].name) : "tento"}</td></tr>`).join("")}</tbody></table></div></details></section>`;
+  renderPicker(); drawCurve(m);
+}
+function drawCurve(m) {
+  const box = $("curve"), W = Math.max(300, box.clientWidth || 800), H = 200, L = 40, R = 12, T = 12, Bt = 24;
+  const C = m.curve, x = t => L + (W - L - R) * t / m.duration_s, y = p => T + (H - T - Bt) * (1 - p);
+  const at = t => { let i = C.findIndex(c => c.t >= t); if (i < 0) return C[C.length - 1].wp; if (!i) return C[0].wp;
+                    const a = C[i - 1], b = C[i]; return a.wp + (b.wp - a.wp) * (t - a.t) / (b.t - a.t); };
+  const step = m.duration_s > 1500 ? 600 : 300, ticks = [];
+  for (let t = 0; t <= m.duration_s; t += step) ticks.push(t);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Odhad šance na výhru v průběhu zápasu, na konci ${pct(C[C.length - 1].wp)}">
+    ${[0, .5, 1].map(p => `<line x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}" stroke="#2c313a"/><text x="${L - 6}" y="${y(p) + 4}" text-anchor="end" font-size="11" fill="#9aa3ad">${100 * p} %</text>`).join("")}
+    ${ticks.map(t => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#9aa3ad">${t / 60}${t ? "" : " min"}</text>`).join("")}
+    <polyline fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round" points="${C.map(c => x(c.t).toFixed(1) + "," + y(c.wp).toFixed(1)).join(" ")}"/>
+    ${m.deaths.map(d => { const X = x(d.t), Y = y(at(d.t)) - 5; return `<path d="M${X - 6},${Y - 9}h12l-6,9z" fill="#e06060" stroke="#1b1e24" stroke-width="2" paint-order="stroke"/>`; }).join("")}
+    <line id="cross" y1="${T}" y2="${H - Bt}" stroke="#9aa3ad" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip"), cross = svg.querySelector("#cross");
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), k = W / r.width;
+    const t = Math.min(m.duration_s, Math.max(60, ((e.clientX - r.left) * k - L) / (W - L - R) * m.duration_s));
+    const near = m.deaths.find(d => Math.abs(x(d.t) - x(t)) < 8), T0 = near ? near.t : t;
+    cross.setAttribute("x1", x(T0)); cross.setAttribute("x2", x(T0)); cross.setAttribute("visibility", "visible");
+    tip.hidden = false;
+    tip.textContent = `${mmss(T0)} · ${pct(at(T0))}` + (near ? ` · zabil vás ${near.killer || "neznámý nepřítel"}` : "");
+    const half = tip.offsetWidth / 2;
+    tip.style.left = Math.min(r.width - half, Math.max(half, x(T0) / k)) + "px";
+  };
+  svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); };
+}
+let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => current && drawCurve(current), 150); });
+
+if (window.EMBED) {   // uložená stránka bez spouštěče: jen rozbory
+  document.querySelector("nav").hidden = true; document.querySelector("nav").style.display = "none";
+  matches = Object.values(window.EMBED).sort((a, b) => b.match_id - a.match_id); newest = matches.length ? matches[0].match_id : null;
+  show("match");
+  if (newest) openMatch(newest); else { $("m-wait").hidden = false; $("m-wait").textContent = "Zatím žádný rozebraný zápas."; }
+} else {
+  tick(); setInterval(tick, 5000); matchTick(); setInterval(matchTick, 10000);
+}
 </script>
 </body>
 </html>

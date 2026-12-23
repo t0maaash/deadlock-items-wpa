@@ -4,13 +4,15 @@
     python scripts/analyze_match.py 159550246      # vypsat (a přepočítat) jeden zápas
     python scripts/analyze_match.py --all          # přepočítat všechny
 
-Vstup: data/postgame/raw (scripts/postgame.py), výstup: data/postgame/analysis/<id>.json. Nic se nikam neposílá.
+Vstup: data/postgame/raw (scripts/postgame.py), výstup: data/postgame/analysis/<id>.json a
+data/postgame/rozbor.html (stránka s posledními zápasy, funguje i bez spouštěče). Nic se nikam neposílá.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
 import json
+import os
 import pathlib
 import sys
 import time
@@ -20,12 +22,11 @@ sys.path.insert(0, str(ROOT / "src"))
 import advisor  # noqa: E402
 import gamelog  # noqa: E402
 import postgame_analysis as pa  # noqa: E402
+from postgame_analysis import mmss  # noqa: E402
 
 RAW, OUT = ROOT / "data/postgame/raw", ROOT / "data/postgame/analysis"
-
-
-def mmss(t: float) -> str:
-    return f"{int(t) // 60}:{int(t) % 60:02d}"
+HTML = ROOT / "data/postgame/rozbor.html"
+KEEP = 30   # kolik posledních zápasů dát do rozbor.html
 
 
 def text(r: dict) -> str:
@@ -46,6 +47,7 @@ def text(r: dict) -> str:
                 L += [f"        lepší: {x['name']}" + (f" – {'; '.join(x['why'])}" if x["why"] else "")
                       for x in b["better"][:2]]
     late = [x for x in r["timing"] if x["pct"] >= 75]
+    L[2:2] = [f"→ {x}" for x in r["takeaways"]]
     L.append("Pozdě koupené: " + (", ".join(f"{x['name']} {mmss(x['t'])} (obvykle {mmss(x['median'])})" for x in late) or "nic"))
     L.append(f"Dostal jsem {d['total']:,} poškození: " + ", ".join(f"{k} {v:.0%}" for k, v in d["types"].items() if v >= 0.01))
     L += [f"  {e['hero']}: {e['share']:.0%}, zabil mě {e['kills']}×, bullet {e['bullet']:.0%} / spirit {e['spirit']:.0%}"
@@ -57,6 +59,24 @@ def text(r: dict) -> str:
                  f"{b['net_worth']['pct']}), smrti {b['deaths']['v']} (medián {b['deaths']['median']}), "
                  f"neutraceno {b['unspent']['v']:,} (percentil {b['unspent']['pct']})")
     return "\n".join(L)
+
+
+def save(path: pathlib.Path, content: str) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def write_html() -> None:
+    """Stejná stránka s vloženými daty: jde otevřít i po vypnutí hry, kdy spouštěč neběží."""
+    data = {}
+    for f in sorted(OUT.glob("*.json"), key=lambda f: -int(f.stem))[:KEEP]:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if "skipped" not in d:
+            data[f.stem] = d
+    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    page = (ROOT / "src/advisor_page.html").read_text(encoding="utf-8")
+    save(HTML, page.replace("window.EMBED = null;", f"window.EMBED = {blob};"))
 
 
 def main() -> None:
@@ -81,10 +101,12 @@ def main() -> None:
         data = json.loads(gzip.decompress(f.read_bytes()))
         if data["match_info"]["game_mode"] != 1 or len(data["match_info"]["players"]) != 12:
             print(f"{f.name}: není normální hra 6 na 6, přeskakuji")
+            save(OUT / f"{f.name.split('.')[0]}.json", json.dumps({"skipped": "není normální hra 6 na 6"}))
             continue
         r = pa.analyze(a, ref, data, me)
-        (OUT / f"{r['match_id']}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        save(OUT / f"{r['match_id']}.json", json.dumps(r, ensure_ascii=False))
         print(text(r), end="\n\n")
+    write_html()
 
 
 if __name__ == "__main__":

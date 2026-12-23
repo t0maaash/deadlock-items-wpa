@@ -39,7 +39,8 @@ Plán a výsledky: [PLAN_LIVE.md](PLAN_LIVE.md), reporty fází 0–4 v `reports
 
 Spouštěč si také zapisuje vaše zápasy a po dohrání stahuje jejich data do `data/postgame/` (jen místně, základ pro rozbor
 po zápase, viz [PLAN_POSTGAME.md](PLAN_POSTGAME.md)). Přehled: `.venv/Scripts/python scripts/postgame.py`.
-Rozbor nákupů: `.venv/Scripts/python scripts/analyze_match.py [číslo zápasu]` (na stránce zatím není); po novém patchi
+Rozbor nákupů se po hře sám objeví na stránce v záložce **Poslední zápas**. Bez spuštěné hry ho otevřete v souboru
+`data/postgame/rozbor.html`, v konzoli `.venv/Scripts/python scripts/analyze_match.py [číslo zápasu]`. Po novém patchi
 nejdřív `scripts/build_postgame_ref.py` ([report](reports/postgame_phaseB_2026-12-23.md)).
 
 Ručně bez spouštěče: `.venv/Scripts/python scripts/live_advisor.py` (nejdřív spouštěč vypnout, používá stejný port).

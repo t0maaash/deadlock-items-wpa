@@ -47,7 +47,11 @@ def load_ref() -> Ref:
 
 def pct(value: float, q: np.ndarray, probs: np.ndarray = QS) -> int:
     """Přibližný percentil hodnoty v rozložení zadaném kvantily (mimo krajní kvantily se ořízne)."""
-    return round(100 * float(np.interp(value, np.maximum.accumulate(np.asarray(q, float)), probs)))
+    q = np.maximum.accumulate(np.asarray(q, float))
+    same = np.flatnonzero(q == value)
+    if len(same):   # shodné hodnoty (např. smrti): střed úseku, který zabírají
+        return round(100 * float(probs[same[0]] + probs[same[-1]]) / 2)
+    return round(100 * float(np.interp(value, q, probs)))
 
 
 class Match:
@@ -200,6 +204,50 @@ def analyze_bench(a: advisor.Assets, ref: Ref, m: Match, me: int) -> list[dict]:
     return out
 
 
+def mmss(t: float) -> str:
+    return f"{int(t) // 60}:{int(t) % 60:02d}"
+
+
+def takeaways(r: dict) -> list[str]:
+    """Nejvýš 4 věty, co si z hry odnést. Jen to, co z čísel výrazně vyčnívá."""
+    out = []
+    if r["weak"]:
+        b = r["buys"][r["weak"][0]]
+        alt = " nebo ".join(x["name"] for x in b["better"][:2])
+        out.append(f"Nejslabší nákup byl {b['name']} v {mmss(b['t'])}. Lépe vycházel {alt}.")
+    strong = {b["name"] for b in r["buys"] if b["rank"] <= 5}
+    late = [x for x in r["timing"] if x["pct"] >= 75 and x["name"] in strong]
+    if late:
+        x = max(late, key=lambda x: x["t"] - x["median"])
+        out.append(f"{x['name']} byl dobrá volba, ale pozdě: v {mmss(x['t'])}, obvykle kolem {mmss(x['median'])}.")
+    unspent = [b for b in r["bench"] if b["t"] >= 540 and b["unspent"]["pct"] >= 85]
+    if unspent:
+        b = max(unspent, key=lambda b: (b["unspent"]["pct"], -b["t"]))
+        out.append(f"V {b['t'] // 60}. minutě zůstávalo hodně neutracených soulů: {num(b['unspent']['v'])}, "
+                   f"obvykle {num(b['unspent']['median'])}.")
+    d = r["damage"]
+    kind = max(("bullet", "spirit"), key=lambda g: d["types"][g])
+    if d["types"][kind] >= 0.55:
+        first = min((x["t"] for x in d["defence"][kind]), default=None)
+        if first is None or first > 1500:
+            out.append(f"{d['types'][kind]:.0%} poškození proti vám bylo typu {kind}, ".replace("%", " %")
+                       + ("ale žádný předmět proti němu jste za celou hru nekoupili." if first is None
+                          else f"ale první obrana přišla až v {mmss(first)}."))
+    if r["bench"]:
+        b = r["bench"][-1]
+        if b["deaths"]["pct"] >= 85:
+            out.append(f"Víc smrtí než obvykle: {b['deaths']['v']} v {b['t'] // 60}. minutě, "
+                       f"obvykle {b['deaths']['median']}. To může vážit víc než nákupy.")
+        if b["net_worth"]["pct"] <= 20:
+            out.append(f"Málo soulů: {num(b['net_worth']['v'])} v {b['t'] // 60}. minutě, "
+                       f"obvykle {num(b['net_worth']['median'])}. To může vážit víc než nákupy.")
+    return out[:4]
+
+
+def num(x: float) -> str:
+    return f"{round(x):,}".replace(",", " ")
+
+
 def analyze(a: advisor.Assets, ref: Ref, data: dict, me: int) -> dict:
     m = Match(data, set(a.items.index))
     p, i = m.players[me], m.info
@@ -223,9 +271,10 @@ def analyze(a: advisor.Assets, ref: Ref, data: dict, me: int) -> dict:
         same_hero = ref.quality["hero_gap"].get(str(p["hero_id"]))
         quality["better_than"] = 100 - pct(quality["gap"], same_hero or ref.quality["gap"], np.array(ref.quality["q"]))
         quality["vs_hero"] = same_hero is not None
-    return {"match_id": i["match_id"], "start_time": i["start_time"], "duration_s": m.duration,
+    out = {"match_id": i["match_id"], "start_time": i["start_time"], "duration_s": m.duration,
             "hero_id": p["hero_id"], "hero": hero_name(a, p["hero_id"]), "won": p["team"] == i["winning_team"],
             "kda": [p["kills"], p["deaths"], p["assists"]], "net_worth": p["net_worth"],
             "enemies": [hero_name(a, q["hero_id"]) for q in m.players.values() if q["team"] != p["team"]],
             "quality": quality, "buys": buys, "good": good, "weak": weak, "timing": analyze_timing(ref, p["hero_id"], buys),
             "curve": curve, "deaths": deaths, "damage": analyze_damage(a, m, me), "bench": analyze_bench(a, ref, m, me)}
+    return out | {"takeaways": takeaways(out)}
