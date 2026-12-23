@@ -1,6 +1,6 @@
 # Plán: rozbor po zápase a úpravy vlastních buildů
 
-Stav: fáze A hotová 23. 12. 2026, fáze B–E zatím ne.
+Stav: fáze A a B hotové 23. 12. 2026, fáze C–E zatím ne.
 
 **Cíl:** po dohrání zápasu se na stránce poradce objeví rozbor nákupů. Z něj a z předchozích her poradce navrhne úpravy
 vašeho buildu pro daného hrdinu. Změna platí, až ji potvrdíte.
@@ -78,7 +78,7 @@ Z vašich vlastních her účinek průkazně ověřit nepůjde, bude jich málo.
 | Fáze | Obsah | Hotovo, když |
 |---|---|---|
 | **A. Data** | Seznam vlastních zápasů, stahování s opakováním, změřit za jak dlouho po hře jsou data a jak často chybí. | Nový zápas se stáhne sám. Go/no-go: data chodí dost rychle a spolehlivě. **Hotovo 23. 12.: go** (výsledky níže). |
-| **B. Rozbor** | Výpočet z části 3, kontroly 1 a 2, zpětně vaše 4 zápasy. | Rozbor vašich posledních her sedí s tím, co si z nich pamatujete. |
+| **B. Rozbor** | Výpočet z části 3, kontroly 1 a 2, zpětně vaše 4 zápasy. | Rozbor vašich posledních her sedí s tím, co si z nich pamatujete. **Spočítáno 23. 12.**, obě kontroly prošly, posouzení hráčem zbývá ([report](reports/postgame_phaseB_2026-12-23.md)). |
 | **C. Stránka** | Záložka Poslední zápas. | Po hře se rozbor objeví bez příkazu. |
 | **D. Build** | Výchozí build, návrhy výměn, kontroly 3 a 4, záložka Můj build, verze. | Kontrola 3 vyšla a návrhy jdou přijmout i vrátit. |
 | **E. Propojení** | Označení buildu v živém poradci, přepočet po patchi v denní aktualizaci. | Živé doporučení a build si neodporují bez vysvětlení. |

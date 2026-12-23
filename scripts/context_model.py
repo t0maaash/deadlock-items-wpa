@@ -50,7 +50,8 @@ def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-def load(con: duckdb.DuckDBPyConnection, pct: int, where: str | None = None) -> pd.DataFrame:
+def load(con: duckdb.DuckDBPyConnection, pct: int, where: str | None = None,
+         src: str = "data/context/*.parquet") -> pd.DataFrame:
     """Vzorek nákupů s rysy kontextu; `where` (SQL nad x.*) nahradí vzorkování (pro test shody s poradcem)."""
     heroes = pd.read_csv(ROOT / "data/tags/heroes.csv")
     hmax = int(heroes.hero_id.max())
@@ -78,7 +79,7 @@ def load(con: duckdb.DuckDBPyConnection, pct: int, where: str | None = None) -> 
            {arr('spirit_share')}[x.top_nw_hero + 1] top_nw_spirit, {arr('heal')}[x.top_nw_hero + 1] top_nw_heal,
            {arr('hard_cc')}[x.top_nw_hero + 1] top_nw_cc, {arr('spirit_share')}[x.hero_id + 1] my_hero_spirit,
            {", ".join(f"x.en_tg_{t} / nullif({en_sp}, 0) en_tg_{t}_share" for t in EN_TAGS)}
-    FROM 'data/context/*.parquet' x
+    FROM '{src}' x
     JOIN 'data/purchase_wp/*.parquet' w USING (match_id, hero_id, item_id, t)
     WHERE {where or f"hash(x.match_id::VARCHAR || 'ctx') % 100 < {pct}"}   -- vzorek nezávislý na foldech (hash % 5)
     """)

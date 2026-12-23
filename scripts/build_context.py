@@ -38,9 +38,9 @@ TAGS = ("sustain", "cc", "anti_heal", "anti_cc", "shred", "bullet_resist", "spir
 TAGS_CSV = pathlib.Path("data/tags/items.csv")
 
 
-def build_chunk(src: str, out: pathlib.Path) -> tuple[int, int]:
+def build_chunk(src: str, out: pathlib.Path, memory: str = "8GB", threads: int = 6) -> tuple[int, int]:
     con = duckdb.connect()
-    con.execute("SET memory_limit='8GB'; SET threads=6; SET temp_directory='data/duckdb_tmp'; "
+    con.execute(f"SET memory_limit='{memory}'; SET threads={threads}; SET temp_directory='data/duckdb_tmp'; "
                 "SET preserve_insertion_order=false")
     con.execute("INSTALL httpfs; LOAD httpfs;")
     lake.create_views(con)

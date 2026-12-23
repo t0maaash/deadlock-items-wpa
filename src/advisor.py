@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import pathlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import joblib
 import numpy as np
@@ -45,6 +45,7 @@ class Assets:
     ctx_ref: dict[int, dict[str, float]]   # medián kontextu po 5min úsecích (scripts/build_live_models.py)
     pro: pd.DataFrame | None = None        # index (hero_id, enemy_id, item_id): lift, buys, m_vs
     pro_meta: dict | None = None
+    parts: dict[int, set[int]] = field(default_factory=dict)   # předmět -> všechny jeho součástky (i nepřímé)
 
 
 def load_pro(source: str = "auto") -> tuple[pd.DataFrame | None, dict | None]:
@@ -60,6 +61,18 @@ def load_pro(source: str = "auto") -> tuple[pd.DataFrame | None, dict | None]:
     # při shodě okna vyhrává první, tj. hráči
     f, meta = max(found.values(), key=lambda v: v[1]["window_start"])
     return pd.read_parquet(f).set_index(["hero_id", "enemy_id", "item_id"]).sort_index(), meta
+
+
+def load_parts() -> dict[int, set[int]]:
+    f = ROOT / "data/tags/components.csv"
+    direct: dict[int, set[int]] = {}
+    if f.exists():
+        for r in pd.read_csv(f).itertuples():
+            direct.setdefault(int(r.item_id), set()).add(int(r.component_id))
+
+    def walk(i: int) -> set[int]:
+        return set().union(*({c} | walk(c) for c in direct.get(i, ())))
+    return {i: walk(i) for i in direct}
 
 
 def load_assets() -> Assets:
@@ -78,7 +91,7 @@ def load_assets() -> Assets:
            for k, d in json.loads(ref_path.read_text(encoding="utf-8")).items()} if ref_path.exists() else {}
     pro, pro_meta = load_pro()
     return Assets(b["model"], list(b["ctx"]), tuple(b["item_tags"]), b["hero_codes"], items, heroes, hero_wpa,
-                  global_wpa, joblib.load(wp) if wp.exists() else None, ref, pro, pro_meta)
+                  global_wpa, joblib.load(wp) if wp.exists() else None, ref, pro, pro_meta, load_parts())
 
 
 def pro_scores(a: Assets, hero: int, enemies: list[int], items: list[int]) -> pd.DataFrame:
@@ -190,11 +203,13 @@ def _features(a: Assets, ctx: dict[str, float], hero_id: int, item_ids: list[int
                             it[list(a.item_tags)].to_numpy(), np.tile(cvec, (len(it), 1))]).astype(np.float32)
 
 
-def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: dict[int, float],
-              tiers: tuple[int, ...] = (1, 2, 3, 4), top_n: int = 6, pro_weight: float = PRO_W) -> dict:
+def score_candidates(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: dict[int, float],
+                     tiers: tuple[int, ...] = (1, 2, 3, 4), pro_weight: float = PRO_W) -> tuple[pd.DataFrame, dict]:
+    """Skóre všech předmětů, které jde koupit (nevlastněné a ne součástky vlastněných), a rysy kontextu."""
     mine = next(p for p in players if p["account_id"] == me)
     ctx = context(a, players, me, t, dmg_5min_ago)
     owned = set(mine["items"])
+    owned |= set().union(*(a.parts.get(i, set()) for i in owned))
     cand = a.items[a.items.tier.isin(tiers) & ~a.items.index.isin(owned)].copy()
     cand["ctx"] = a.model.predict(_features(a, ctx, mine["hero_id"], list(cand.index)))
     # situační korekce: tentýž model v typické situaci ve stejné fázi hry (bez obecné síly předmětu)
@@ -211,7 +226,13 @@ def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: d
     cand["combo"] = COMBO_W["hero"] * cand.hero_wpa + COMBO_W["ctx"] * cand.ctx + cand.pro_w
     for col in ("combo", "ctx", "hero_wpa", "sit", "pro_w"):
         cand[f"{col}_rel"] = cand[col] - cand.groupby("tier")[col].transform("mean")
+    return cand, ctx
 
+
+def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: dict[int, float],
+              tiers: tuple[int, ...] = (1, 2, 3, 4), top_n: int = 6, pro_weight: float = PRO_W) -> dict:
+    mine = next(p for p in players if p["account_id"] == me)
+    cand, ctx = score_candidates(a, players, me, t, dmg_5min_ago, tiers, pro_weight)
     recs = {}
     for tier, g in cand.groupby("tier"):
         top = g.sort_values("combo", ascending=False).head(top_n)
