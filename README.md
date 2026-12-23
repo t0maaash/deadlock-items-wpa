@@ -23,11 +23,15 @@ WPA = WR − průměrná pravděpodobnost výhry těsně před nákupem (Pre-Buy
 Plán a výsledky: [PLAN_LIVE.md](PLAN_LIVE.md), reporty fází 0–4 v `reports/live_phase*.md`.
 
 1. Ve Steamu: Deadlock → Vlastnosti → Spouštěcí volby: `-condebug` (jednou, pak restart hry).
-2. Před hrou spustit poradce a nechat běžet:
+2. Jednou zapnout spouštěč, který pak naběhne po každém přihlášení do Windows (`--uninstall` ho zruší):
    ```bash
-   .venv/Scripts/python scripts/live_advisor.py
+   .venv/Scripts/python scripts/advisor_service.py --install
    ```
-3. Otevřít http://localhost:8765, z telefonu ve stejné Wi-Fi adresu, kterou skript vypíše (Windows se může zeptat na povolení ve firewallu).
+3. Při hře otevřít http://localhost:8765, z telefonu ve stejné Wi-Fi http://<IP počítače>:8765 (Windows se může zeptat na
+   povolení ve firewallu). Tím se poradce sám zapne, i uprostřed zápasu. Vypne se 10 min po zavření stránky
+   (rozběhnutý zápas doběhne) nebo po vypnutí hry.
+
+Ručně bez spouštěče: `.venv/Scripts/python scripts/live_advisor.py` (nejdřív spouštěč vypnout, používá stejný port).
 
 Poradce sám najde zápas v `console.log`, čte veřejný divácký přenos přes deadlock-api (zpoždění ~2 min, nic nečte z paměti
 hry) a každých 10 s přepočítá doporučení. `--demo` ukáže cizí běžící zápas z top 200 (test bez vlastní hry). `--top-n 6` = počet předmětů v tieru, `--pro-weight 1`

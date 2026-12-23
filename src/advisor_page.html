@@ -71,7 +71,7 @@ const TIER = {1:"Tier 1 (800)", 2:"Tier 2 (1 600)", 3:"Tier 3 (3 200)", 4:"Tier 
 async function tick() {
   let st;
   try { st = await (await fetch("state", {cache:"no-store"})).json(); }
-  catch (e) { document.getElementById("status").textContent = "Poradce neodpovídá – běží skript live_advisor.py?"; return; }
+  catch (e) { document.getElementById("status").textContent = "Poradce neodpovídá – je počítač zapnutý a běží spouštěč (scripts/advisor_service.py)?"; return; }
   const rec = st.rec;
   const statusEl = document.getElementById("status"), mainEl = document.getElementById("main");
   if (!rec) { statusEl.hidden = false; statusEl.textContent = st.status; mainEl.hidden = true; return; }

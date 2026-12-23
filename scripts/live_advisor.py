@@ -1,6 +1,6 @@
 """Fáze 4: živý poradce předmětů. Najde váš zápas, čte živý přenos a ukazuje doporučení na webové stránce.
 
-    python scripts/live_advisor.py                 # čeká na zápas v console.log (spouštěcí volba -condebug)
+    python scripts/live_advisor.py                 # najde zápas v console.log (spouštěcí volba -condebug)
     python scripts/live_advisor.py --match-id 123  # konkrétní zápas
     python scripts/live_advisor.py --demo          # cizí běžící zápas z top 200, „já“ = první hráč (test)
 
@@ -14,7 +14,9 @@ Stránka: http://localhost:8765 a z telefonu ve stejné Wi-Fi http://<IP počít
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
+import os
 import pathlib
 import re
 import socket
@@ -51,26 +53,51 @@ def account_id() -> int:
     return int(files[-1].stem.split("_")[1])
 
 
-def wait_for_match(stop: threading.Event) -> int | None:
-    """Čte console.log od konce a čeká na nový řádek match_id=… (zápas, ke kterému se hra právě připojila)."""
+def log_event(line: bytes) -> tuple[str, int] | None:
+    """Událost z řádku console.log: ("join", zápas), ("end", zápas) nebo ("exit", 0) při vypnutí hry."""
+    text = line.decode("utf-8", "replace")
+    if m := END_RE.search(text):
+        return "end", int(m.group(1))
+    if m := MATCH_RE.search(text):
+        return "join", int(m.group(1))
+    return ("exit", 0) if "Source2Shutdown" in text else None
+
+
+def wait_for_match(stop: threading.Event, after: int = 0) -> tuple[int, int] | None:
+    """Vrátí (zápas, pozice v logu). Projde console.log od začátku, takže najde i zápas, který už běží.
+
+    Připojení do pozice `after` (už sledované) se přeskočí; opětovné připojení ke stejnému zápasu se počítá znovu.
+    """
     log = GAME / "console.log"
     if not log.exists():
         set_state(status="console.log neexistuje – přidejte do spouštěcích voleb Deadlocku -condebug a hru restartujte")
-        while not log.exists() and not stop.is_set():
-            time.sleep(5)
-    set_state(status="čekám na zápas (match_id v console.log)")
-    with log.open("r", encoding="utf-8", errors="replace") as f:
-        f.seek(0, 2)
+        while not log.exists():
+            if stop.wait(5):
+                return None
+    set_state(status="čekám na zápas – jakmile se připojíte, najde se sám")
+    if log.stat().st_size < after:   # hra log od minula přepsala
+        after = 0
+    found = None
+    with log.open("rb") as f:
         while not stop.is_set():
+            start = f.tell()
             line = f.readline()
-            if not line:
-                time.sleep(1)
-                if f.tell() > log.stat().st_size:   # hra log zkrátila / přepsala
+            if not line.endswith(b"\n"):   # konec souboru (nebo nedopsaný řádek)
+                if found:
+                    return found
+                f.seek(start)
+                stop.wait(1)
+                if log.stat().st_size < start:
                     f.seek(0)
+                    after = 0
                 continue
-            m = MATCH_RE.search(line)
-            if m:
-                return int(m.group(1))
+            ev = log_event(line)
+            if ev is None:
+                continue
+            if ev[0] == "join":
+                found = (ev[1], f.tell()) if f.tell() > after else None
+            elif ev[0] == "exit" or (found and found[0] == ev[1]):
+                found = None
     return None
 
 
@@ -123,6 +150,7 @@ def follow(a: advisor.Assets, match_id: int, me: int | None, base: dict, start_t
     set_state(status=f"zápas {match_id}: připojuji přenos (první data do ~2 min)", match_id=match_id, rec=None)
     out = (ROOT / f"data/live/advisor_{match_id}.jsonl").open("a", encoding="utf-8")
     progress = {"tick": None, "at": time.time()}
+    short_since = None   # odkdy hra běží s méně než 12 hráči (Street Brawl 4v4)
     log_pos = [(GAME / "console.log").stat().st_size if (GAME / "console.log").exists() else 0]
     try:
         while not stop.is_set() and not end.is_set():
@@ -146,6 +174,13 @@ def follow(a: advisor.Assets, match_id: int, me: int | None, base: dict, start_t
                 connect()
                 continue
             if len(ps) < 12 or not c.get("game_start"):
+                short_since = (short_since or time.time()) if len(ps) == 8 else None
+                if short_since and time.time() - short_since > 60:
+                    set_state(status=f"zápas {match_id} má jen 8 hráčů (Street Brawl) – poradce umí jen normální "
+                                     "hru 6 na 6; další zápas najde sám")
+                    if stop.wait(every):
+                        break
+                    continue
                 set_state(status=f"zápas {match_id}: čekám na data přenosu ({len(ps)}/12 hráčů)")
                 continue
             tick = max(p["tick"] for p in ps)
@@ -217,6 +252,21 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False   # na Windows by jinak šly na stejném portu spustit dva poradci
+
+
+def exit_with_parent(pid: int) -> None:
+    """Skončí, jakmile skončí spouštěč (advisor_service.py), i když ho někdo zabije."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.WaitForSingleObject.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+    handle = k.OpenProcess(0x00100000, False, pid)   # SYNCHRONIZE
+    if handle:
+        k.WaitForSingleObject(handle, 0xFFFFFFFF)
+    os._exit(0)
+
+
 def lan_ip() -> str:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -234,6 +284,8 @@ def main() -> None:
     ap.add_argument("--demo", action="store_true", help="cizí běžící zápas z top 200 (test bez vlastní hry)")
     ap.add_argument("--account", type=int, help="váš account id (jinak z account_*.stats)")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--parent-pid", type=int, help="spuštěno z advisor_service.py: skončit s tímto procesem")
     ap.add_argument("--every", type=float, default=10.0)
     ap.add_argument("--stall-seconds", type=float, default=45.0)
     ap.add_argument("--once", action="store_true", help="po jednom zápase skončit")
@@ -243,15 +295,22 @@ def main() -> None:
     args = ap.parse_args()
     OPTS.update(top_n=args.top_n, pro_weight=args.pro_weight / 100)
 
+    if args.parent_pid:
+        threading.Thread(target=exit_with_parent, args=(args.parent_pid,), daemon=True).start()
+    try:
+        srv = Server((args.host, args.port), Handler)
+    except OSError:
+        raise SystemExit(f"port {args.port} je obsazený – poradce už nejspíš běží: http://localhost:{args.port}")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    set_state(status="načítám modely")
     a = advisor.load_assets()
     hero_names = a.heroes.name.to_dict()
     with LOCK:
         STATE["hero_names"] = {int(k): v for k, v in hero_names.items()}
-    srv = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
     print(f"poradce běží: http://localhost:{args.port}  (telefon ve stejné Wi-Fi: http://{lan_ip()}:{args.port})")
     stop = threading.Event()
     tried: set[int] = set()
+    log_pos = 0
     try:
         while not stop.is_set():
             start_time = None
@@ -262,13 +321,19 @@ def main() -> None:
                 print(f"demo: zápas {match_id}, „já“ = první hráč podle účtu")
             else:
                 me = args.account or account_id()
-                match_id = args.match_id or wait_for_match(stop)
-                if match_id is None:
-                    break
+                match_id = args.match_id
+                if not match_id:
+                    found = wait_for_match(stop, log_pos)
+                    if found is None:
+                        break
+                    match_id, log_pos = found
                 base, watch = {"match_id": match_id}, not args.match_id
-                for m in requests.get(f"{API}/v1/matches/active", timeout=30).json():
-                    if m["match_id"] == match_id:
-                        start_time = m["start_time"]
+                try:   # jen kvůli zobrazení zpoždění
+                    for m in requests.get(f"{API}/v1/matches/active", timeout=30).json():
+                        if m["match_id"] == match_id:
+                            start_time = m["start_time"]
+                except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+                    print(f"čas začátku zápasu se nepodařilo zjistit: {e}")
                 print(f"zápas {match_id}")
             ok = follow(a, match_id, me, base, start_time, stop, args.every, args.stall_seconds, watch)
             if args.demo and not ok:

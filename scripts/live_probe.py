@@ -116,7 +116,8 @@ def sse(params: dict, on_row, stop: threading.Event, label: str, conn_stop: thre
 def pick_match(exclude: set[int] | None = None) -> tuple[int, str, int | None]:
     urls = {u["match_id"]: u["broadcast_url"] for u in requests.get(f"{API}/v1/matches/live/urls", timeout=30).json()}
     active = requests.get(f"{API}/v1/matches/active", timeout=30).json()
-    both = [m for m in active if m["match_id"] in urls and m["match_id"] not in (exclude or set())]
+    both = [m for m in active if m["match_id"] in urls and m["match_id"] not in (exclude or set())
+            and m.get("game_mode", 1) == 1]   # jen normální 6v6, ne Street Brawl
     # nejčerstvější první, ať je na živém okraji; část přenosů Valve nikdy nespustí (/sync vrací 404)
     for m in sorted(both, key=lambda m: -m["start_time"]):
         if broadcast_alive(urls[m["match_id"]]):
