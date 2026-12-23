@@ -6,7 +6,8 @@ import re
 import time
 
 GAME = pathlib.Path(r"C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game\citadel")
-MATCH_RE = re.compile(r"match_id=(\d+)")
+# „match_id=“ je při prvním připojení, „created“ i po restartu hry uprostřed zápasu (tehdy match_id= chybí)
+MATCH_RE = re.compile(r"(?:match_id=|Lobby \d+ for Match )(\d+)(?! destroyed)\b")
 END_RE = re.compile(r"Lobby \d+ for Match (\d+) destroyed")
 TIME_RE = re.compile(r"(\d\d)/(\d\d) (\d\d):(\d\d):(\d\d) ")
 

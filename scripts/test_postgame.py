@@ -60,6 +60,31 @@ def test_log():
         assert status(st)["3"] == "čeká na data"
 
 
+def test_restart():
+    """Restart hry uprostřed zápasu: nový log má jen „Lobby … created“."""
+    import threading
+
+    import live_advisor
+    assert pg.gamelog.log_event(b"Lobby 5 for Match 77 created") == ("join", 77)
+    assert pg.gamelog.log_event(b"Lobby 5 for Match 77 destroyed") == ("end", 77)
+    d, log = fresh()
+    r = pg.LogReader(log)
+    live_advisor.GAME = d
+    with pg.Store(d) as st:
+        log.write_text(line(4000, "start") + join(900, 7) + line(800, "Source2Shutdown"))
+        pg.scan_log(st, r, NOW)
+        log.write_text(line(700, "novy start") + line(690, "Lobby 1 for Match 7 created"))
+        pg.scan_log(st, r, NOW)
+        assert status(st) == {"7": "hraje se"}
+        stop = threading.Event()
+        threading.Timer(3, stop.set).start()
+        assert (live_advisor.wait_for_match(stop) or [None])[0] == 7
+        with log.open("a") as f:
+            f.write(ended(100, 7))
+        pg.scan_log(st, r, NOW)
+        assert status(st) == {"7": "čeká na data"}
+
+
 def test_fetch():
     d, _ = fresh()
     calls = []
@@ -76,11 +101,23 @@ def test_fetch():
         m = st.matches["1"]
         assert calls == [("1", False)] and m["next_try"] == NOW + 60   # čerstvý zápas: Steam se ještě nezkouší
         pg.fetch_due(st, ME, NOW + 10, get=api([]))   # není na řadě
-        pg.fetch_due(st, ME, NOW + 600, get=api([(404, b"nic"), (404, b"salts")]))
+        pg.fetch_due(st, ME, NOW + 600, get=api([(404, b"salts"), (404, b"salts")]))
         assert calls[-1] == ("1", True) and m["steam_tries"] == 1
         pg.finish(pg.add(st, 2), NOW - 600)
-        pg.fetch_due(st, ME, NOW + 700, get=api([(404, b""), (404, b"")]))   # limit Steamu je společný
-        assert not any(s for _, s in calls[-2:])
+        pg.fetch_due(st, ME, NOW + 700, get=api([(404, b"salts"), (404, b"salts"), (404, b"salts")]))   # 2. dotaz
+        assert sum(s for _, s in calls) == 2
+        pg.finish(pg.add(st, 4, joined_at=NOW - 2000), NOW - 600)
+        pg.fetch_due(st, ME, NOW + 800, get=lambda mid, s: calls.append((mid, s)) or (404, b"salts"))
+        assert sum(s for _, s in calls) == 2   # limit 2 za hodinu je společný
+        n = len(calls)
+        pg.fetch_due(st, ME, NOW + 5000, retry=True, get=lambda mid, s: calls.append((mid, s)) or (404, b"metadata"))
+        assert not any(s for _, s in calls[n:])   # Steam už odpověděl, jen chybí soubor
+        del st.matches["4"]
+        pg.finish(pg.add(st, 5, joined_at=NOW - 720), NOW - 600)
+        n = len(calls)
+        pg.fetch_due(st, ME, NOW + 5000, retry=True, get=lambda mid, s: calls.append((mid, s)) or (404, b"salts"))
+        assert ("5", True) not in calls[n:]       # dvouminutová zrušená hra
+        del st.matches["5"]
         pg.fetch_due(st, ME, NOW + 1e4, get=api([(200, b"{}"), (200, body())]))   # poškozená data nesmí shodit běh
         assert status(st) == {"2": "čeká na data", "1": "hotovo"} and m["won"] and m["build_id"] == 7
         assert json.loads(pg.gzip.decompress(st.raw("1").read_bytes()))["match_info"]
@@ -102,6 +139,6 @@ def test_fetch():
             pass
 
 
-for t in (test_log, test_fetch):
+for t in (test_log, test_restart, test_fetch):
     t()
     print(t.__name__, "OK")

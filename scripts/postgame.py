@@ -30,7 +30,9 @@ import gamelog  # noqa: E402
 
 DIR = ROOT / "data/postgame"
 API = "https://api.deadlock-api.com/v1/matches/{}/metadata"
-STEAM_EVERY_S = 35 * 60      # limit API: 2 dotazy přes Steam za hodinu
+STEAM_PER_H = 2              # limit API na dotazy přes Steam
+STEAM_GAP_S = 10 * 60        # stejný zápas znovu nejdřív po téhle době
+SHORT_S = 5 * 60             # kratší pobyt v zápase = nejspíš zrušená hra, na ni Steam neplýtvat
 STEAM_AFTER_S = 5 * 60       # hned po konci je Steam ještě mít nemusí
 STEAM_TRIES = 6              # na jeden zápas
 GIVE_UP_S = 14 * 86400
@@ -184,9 +186,14 @@ def fetch_due(st: Store, me: int, now: float, retry: bool = False, get=request) 
             continue
         age = now - (m.get("ended_at") or m.get("joined_at") or now)
         code, body = get(mid, False)
-        if code not in (200, 429, 0) and age > STEAM_AFTER_S and m["steam_tries"] < STEAM_TRIES \
-                and now - st.meta.get("steam_at", 0) > STEAM_EVERY_S:
-            st.meta["steam_at"] = now
+        used = [t for t in st.meta.get("steam_log", []) if now - t < 3660]
+        # „metadata not found“ = API už zápas od Steamu zná a čeká jen na soubor, další dotaz na Steam nepomůže
+        useful = b"salts" in body and not (m.get("ended_at") and m.get("joined_at") and "source" not in m
+                                           and m["ended_at"] - m["joined_at"] < SHORT_S)
+        if code not in (200, 429, 0) and useful and age > STEAM_AFTER_S and m["steam_tries"] < STEAM_TRIES \
+                and len(used) < STEAM_PER_H and now - m.get("steam_at", 0) > STEAM_GAP_S:
+            st.meta["steam_log"] = used + [now]
+            m["steam_at"] = now
             m["steam_tries"] += 1
             code, body = get(mid, True)
         m["tries"] += 1
