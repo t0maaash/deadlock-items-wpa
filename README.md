@@ -27,6 +27,12 @@ Plán a výsledky: [PLAN_LIVE.md](PLAN_LIVE.md), reporty fází 0–4 v `reports
    ```bash
    .venv/Scripts/python scripts/advisor_service.py --install
    ```
+   Nebo bez běhu na pozadí, jen spolu s hrou: místo `--install` dát do spouštěcích voleb ve Steamu (místo samotného
+   `-condebug`) následující řádek s celými cestami. Spouštěč skončí asi 15 s po hře. Po přesunu projektu je nutné cesty
+   opravit, jinak se hra ze Steamu nespustí.
+   ```
+   "C:\cesta\deadlock_items\.venv\Scripts\pythonw.exe" "C:\cesta\deadlock_items\scripts\advisor_service.py" --game %command% -condebug
+   ```
 3. Při hře otevřít http://localhost:8765, z telefonu ve stejné Wi-Fi http://<IP počítače>:8765 (Windows se může zeptat na
    povolení ve firewallu). Tím se poradce sám zapne, i uprostřed zápasu. Vypne se 10 min po zavření stránky
    (rozběhnutý zápas doběhne) nebo po vypnutí hry.

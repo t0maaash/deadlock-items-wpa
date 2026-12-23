@@ -4,6 +4,9 @@
     python scripts/advisor_service.py --uninstall   # zrušit a vypnout
     python scripts/advisor_service.py               # jen teď, v konzoli
 
+Bez běhu na pozadí, jen spolu s hrou – Steam > Deadlock > Vlastnosti > Možnosti spuštění (cesty celé):
+    "...\\.venv\\Scripts\\pythonw.exe" "...\\scripts\\advisor_service.py" --game %command% -condebug
+
 Na portu 8765 odpovídá stránkou. Když je otevřená a běží Deadlock, spustí scripts/live_advisor.py (na
 127.0.0.1:8764) a předává jeho data. Poradce vypne, když stránku IDLE_S nikdo nečte (rozběhnutý zápas nechá
 doběhnout) nebo IDLE_S po vypnutí hry. Sám používá jen standardní knihovnu, takže nečinný skoro nic nestojí.
@@ -12,6 +15,7 @@ Log poradce: data/live/advisor_service.log.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import pathlib
@@ -20,6 +24,7 @@ import sys
 import threading
 import time
 import urllib.request
+from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -31,20 +36,63 @@ IDLE_S = 600
 PAGE_FRESH_S = 30   # stránka se ptá každých 5 s; po tolika sekundách bez dotazu je zavřená
 
 
+GAME_EXE = "deadlock.exe"
+GAME_CHECK_S = 5
+GAME_GONE_S = 15      # režim --with-game: tak dlouho po vypnutí hry skončit
+GAME_START_S = 600    # ...a tak dlouho čekat, než se hra poprvé objeví (Steam ji může nejdřív aktualizovat)
+
+
+class ProcessEntry(ctypes.Structure):
+    _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260)]
+
+
 def game_running() -> bool:
-    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq deadlock.exe", "/NH"], capture_output=True,
-                       creationflags=NO_WINDOW)
-    return b"deadlock.exe" in r.stdout.lower()
+    """Projde seznam procesů přímo přes Windows API; spouštět kvůli tomu tasklist by bylo mnohem dražší."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    snap = k.CreateToolhelp32Snapshot(2, 0)   # TH32CS_SNAPPROCESS
+    if snap == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        e = ProcessEntry(dwSize=ctypes.sizeof(ProcessEntry))
+        ok = k.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            if e.szExeFile.lower() == GAME_EXE:
+                return True
+            ok = k.Process32NextW(snap, ctypes.byref(e))
+        return False
+    finally:
+        k.CloseHandle(snap)
+
+
+def run_game(cmd: list[str]) -> int:
+    """Možnosti spuštění ve Steamu: zapne spouštěč na dobu hry a pak hru. Hra se spustí, i když spouštěč selže."""
+    try:
+        subprocess.Popen([str(PY.with_name("pythonw.exe")), str(pathlib.Path(__file__).resolve()), "--with-game"],
+                         cwd=ROOT, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+    return subprocess.call(cmd)
 
 
 class Service:
-    def __init__(self, child_port: int, child_args: list[str], any_time: bool, idle_s: float):
+    def __init__(self, child_port: int, child_args: list[str], any_time: bool, idle_s: float,
+                 with_game: bool = False):
         self.child_port, self.child_args, self.any_time, self.idle_s = child_port, child_args, any_time, idle_s
         self.proc: subprocess.Popen | None = None
         self.last_page = 0.0
         self.last_game = 0.0
         self.retry_at = 0.0
         self.checked = False   # už víme, jestli hra běží?
+        self.with_game = with_game
+        self.game_until = time.time() + GAME_START_S
         self.quit = threading.Event()
         self.wake = threading.Event()
 
@@ -97,10 +145,15 @@ class Service:
     def loop(self) -> None:
         while not self.quit.is_set():
             try:
+                if self.with_game:
+                    if game_running():
+                        self.game_until = time.time() + GAME_GONE_S
+                    elif time.time() > self.game_until:
+                        break
                 self.step()
             except Exception as e:  # noqa: BLE001 – spouštěč musí běžet dál
                 print(f"spouštěč: {e!r}", flush=True)
-            self.wake.wait(5)
+            self.wake.wait(GAME_CHECK_S)
             self.wake.clear()
         self.stop()
 
@@ -193,6 +246,8 @@ def install(port: int) -> None:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["--game"]:   # zbytek je příkaz hry, argparse do něj nesmí sahat
+        sys.exit(run_game(sys.argv[2:]))
     ap = argparse.ArgumentParser()
     ap.add_argument("--install", action="store_true")
     ap.add_argument("--uninstall", action="store_true")
@@ -200,6 +255,7 @@ def main() -> None:
     ap.add_argument("--child-port", type=int, default=8764)
     ap.add_argument("--idle", type=float, default=IDLE_S, help="po kolika s bez stránky poradce vypnout")
     ap.add_argument("--any-time", action="store_true", help="test: nečekat na spuštěný Deadlock")
+    ap.add_argument("--with-game", action="store_true", help="skončit po vypnutí hry (používá --game)")
     ap.add_argument("child_args", nargs="*", help="za -- volby pro live_advisor.py, např. -- --top-n 8")
     args = ap.parse_args()
     if sys.stdout is None:   # pythonw nemá konzoli
@@ -210,11 +266,16 @@ def main() -> None:
         ps(LNK + "if (Test-Path $l) { Remove-Item $l }")
         print("zrušeno" + (", spouštěč vypnut" if quit_running(args.port) else ""))
         return
-    svc = Service(args.child_port, args.child_args, args.any_time, args.idle)
-    try:
-        srv = Server(("0.0.0.0", args.port), make_handler(svc))
-    except OSError:
-        raise SystemExit(f"port {args.port} je obsazený – spouštěč nebo poradce už běží")
+    svc = Service(args.child_port, args.child_args, args.any_time, args.idle, args.with_game)
+    tries = 2 * GAME_GONE_S if args.with_game else 1   # po rychlém restartu hry může předchozí spouštěč teprve končit
+    for i in range(tries):
+        try:
+            srv = Server(("0.0.0.0", args.port), make_handler(svc))
+            break
+        except OSError:
+            if i == tries - 1:
+                raise SystemExit(f"port {args.port} je obsazený – spouštěč nebo poradce už běží")
+            time.sleep(1)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     print(f"spouštěč běží: http://localhost:{args.port}", flush=True)
     try:
