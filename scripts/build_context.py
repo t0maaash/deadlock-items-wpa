@@ -38,7 +38,9 @@ TAGS = ("sustain", "cc", "anti_heal", "anti_cc", "shred", "bullet_resist", "spir
 TAGS_CSV = pathlib.Path("data/tags/items.csv")
 
 
-def build_chunk(src: str, out: pathlib.Path, memory: str = "8GB", threads: int = 6) -> tuple[int, int]:
+def build_chunk(src: str, out: pathlib.Path, memory: str = "8GB", threads: int = 6,
+                buyers: str | None = None) -> tuple[int, int]:
+    """`buyers`: parquet s (match_id, account_id); kontext se pak počítá jen pro nákupy těchto hráčů."""
     con = duckdb.connect()
     con.execute(f"SET memory_limit='{memory}'; SET threads={threads}; SET temp_directory='data/duckdb_tmp'; "
                 "SET preserve_insertion_order=false")
@@ -69,7 +71,7 @@ def build_chunk(src: str, out: pathlib.Path, memory: str = "8GB", threads: int =
     SELECT row_number() OVER () qid, b.match_id, b.account_id, p.team, p.hero_id, b.item_id, b.t_buy,
            b.t_buy - 1 AS t
     FROM buys b JOIN pl p USING (match_id, account_id)
-    """)
+    """ + (f"SEMI JOIN '{buyers}' USING (match_id, account_id)" if buyers else ""))
 
     # snímky po hráčích (+ nulový snímek v t = 0)
     con.execute("""

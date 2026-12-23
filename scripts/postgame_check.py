@@ -45,6 +45,17 @@ def git_csv(rev: str, path: str) -> pd.DataFrame:
                                                  capture_output=True).stdout))
 
 
+def old_assets(rev: str) -> advisor.Assets:
+    """Poradce s WPA ze starší verze v gitu, aby se netestovalo na zápasech, ze kterých WPA vzniklo."""
+    a = advisor.load_assets()
+    ids = {n: i for i, n in a.items.name.items()}
+    a.hero_wpa = {(int(r.hero_id), ids[r.name]): r.wpa_shrunk / 100
+                  for r in git_csv(rev, "reports/hero_wpa.csv").itertuples() if r.name in ids}
+    a.global_wpa = {ids[r.name]: r.wpa / 100
+                    for r in git_csv(rev, "reports/wpa_items.csv").itertuples() if r.name in ids}
+    return a
+
+
 def sample_context(n: int, batch: int = 1000) -> str:
     """Vzorek zápasů, které nejsou v trénovacím kontextu, a jejich rysy. Po dávkách, aby stačilo pár GB paměti."""
     DIR.mkdir(parents=True, exist_ok=True)
@@ -124,13 +135,7 @@ def main() -> None:
     ap.add_argument("--wpa-rev", default="db6fef5", help="verze WPA spočítaná ze zápasů, na kterých se učil model")
     args = ap.parse_args()
     rng = np.random.default_rng(0)
-    a = advisor.load_assets()
-    ids = {n: i for i, n in a.items.name.items()}
-    a.hero_wpa = {(int(r.hero_id), ids[r.name]): r.wpa_shrunk / 100
-                  for r in git_csv(args.wpa_rev, "reports/hero_wpa.csv").itertuples() if r.name in ids}
-    a.global_wpa = {ids[r.name]: r.wpa / 100
-                    for r in git_csv(args.wpa_rev, "reports/wpa_items.csv").itertuples() if r.name in ids}
-
+    a = old_assets(args.wpa_rev)
     ctx = sample_context(args.matches)
     con = duckdb.connect()
     con.execute("SET threads=3; SET memory_limit='1500MB'; SET temp_directory='data/duckdb_tmp'")

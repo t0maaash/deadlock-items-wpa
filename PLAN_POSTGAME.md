@@ -1,6 +1,7 @@
 # Plán: rozbor po zápase a úpravy vlastních buildů
 
-Stav: fáze A–C hotové 23. 12. 2026, fáze D a E zatím ne.
+Stav: fáze A–D hotové 23. 12. 2026, fáze E zatím ne. Oproti plánu fáze D nemá situační předměty a build se skládá vždy z vašich
+nákupů, ne z buildu ve hře ([proč](reports/postgame_phaseD_2026-12-23.md)).
 
 **Cíl:** po dohrání zápasu se na stránce poradce objeví rozbor nákupů. Z něj a z předchozích her poradce navrhne úpravy
 vašeho buildu pro daného hrdinu. Změna platí, až ji potvrdíte.
@@ -51,7 +52,7 @@ Rozdíl v pb je odhad z průměru mnoha her, ne důkaz, že jiný nákup by záp
 - **Historie verzí** s možností vrátit se. Po novém patchi se build přepočítá hned, bez čekání na 5 her.
 - Živý poradce pak u doporučení označí, co je z vašeho buildu.
 
-Hranice (5 her, 2 změny) jsou výchozí odhad, doladí je kontrola 3 níže.
+Hranice (5 her, 2 změny) prošly kontrolou 3. Navíc se vyměňuje jen v rámci stejného typu (weapon / spirit / vitality).
 
 ## 5. Jak to poběží
 

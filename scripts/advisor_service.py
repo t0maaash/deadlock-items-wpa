@@ -182,7 +182,6 @@ class Service:
 
     def collect(self) -> None:
         """Vlastní vlákno: stahování může trvat a nesmí zdržovat stránku ani poradce."""
-        sys.path.insert(0, str(ROOT / "scripts"))
         import postgame   # až tady: chyba v něm nesmí zabránit spuštění hry (--game) ani poradce
         c = postgame.Collector()
         while not self.quit.is_set():
@@ -256,6 +255,9 @@ def make_handler(svc: Service):
                 self.reply(json.dumps(match_list()).encode(), "application/json")
             elif path.startswith("/match/") and path[7:].isdigit() and (POST / f"analysis/{path[7:]}.json").exists():
                 self.reply((POST / f"analysis/{path[7:]}.json").read_bytes(), "application/json")
+            elif path == "/builds":
+                import build_store
+                self.reply(json.dumps(build_store.load()).encode(), "application/json")
             elif path == "/":
                 self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
             else:
@@ -266,8 +268,27 @@ def make_handler(svc: Service):
                 self.reply(b"ok", "text/plain")
                 svc.quit.set()
                 svc.wake.set()
+            elif self.path.startswith("/build/") and self.headers.get("X-Advisor"):   # hlavička = ne z cizí stránky
+                self.build_action()
             else:
                 self.reply(b"", "text/plain", 403)
+
+        def build_action(self) -> None:
+            """POST /build/<hrdina>/<accept|reject|revert>, tělo {"item":…, "alt":…} nebo {"v":…}."""
+            import build_store
+            try:
+                _, _, hero, action = self.path.split("/")
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)))
+                with build_store.Builds() as b:
+                    if hero not in b.data or not isinstance(body, dict):
+                        raise build_store.BuildError("tenhle build neexistuje")
+                    build_store.act(b.data[hero], action, body)
+                    out = b.data[hero]
+                self.reply(json.dumps(out).encode(), "application/json")
+            except build_store.BuildError as e:
+                self.reply(json.dumps({"error": str(e)}).encode(), "application/json", 409)
+            except (ValueError, OSError):
+                self.reply(json.dumps({"error": "požadavek se nepodařilo zpracovat"}).encode(), "application/json", 400)
 
         def log_message(self, *args):
             pass
@@ -328,6 +349,7 @@ def main() -> None:
     args = ap.parse_args()
     if sys.stdout is None:   # pythonw nemá konzoli
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    sys.path.insert(0, str(ROOT / "scripts"))
     if args.install:
         return install(args.port)
     if args.uninstall:

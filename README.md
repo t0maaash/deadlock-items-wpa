@@ -43,6 +43,9 @@ Rozbor nákupů se po hře sám objeví na stránce v záložce **Poslední záp
 `data/postgame/rozbor.html`, v konzoli `.venv/Scripts/python scripts/analyze_match.py [číslo zápasu]`. Po novém patchi
 nejdřív `scripts/build_postgame_ref.py` ([report](reports/postgame_phaseB_2026-12-23.md)).
 
+Záložka **Můj build** skládá build z vašich obvyklých nákupů a od 5 her s hrdinou na aktuálním patchi navrhuje nejvýš 2 výměny,
+které jdou přijmout, odmítnout i vrátit ([report](reports/postgame_phaseD_2026-12-23.md)). Do hry se nic nezapisuje.
+
 Ručně bez spouštěče: `.venv/Scripts/python scripts/live_advisor.py` (nejdřív spouštěč vypnout, používá stejný port).
 
 Poradce sám najde zápas v `console.log`, čte veřejný divácký přenos přes deadlock-api (zpoždění ~2 min, nic nečte z paměti

@@ -125,7 +125,8 @@ def analyze_buys(a: advisor.Assets, m: Match, me: int) -> list[dict]:
                     "into": a.items.at[into, "name"] if into else None,
                     "rank": int((g.combo > row.combo).sum()) + 1, "n": len(g),
                     "gap": round(100 * float(g.combo.iloc[0] - row.combo), 2),
-                    "better": [desc(i) for i in g.index[:3] if i != item and g.combo[i] > row.combo]})
+                    "better": [desc(i) for i in g.index[:3] if i != item and g.combo[i] > row.combo],
+                    "diff": {str(i): round(100 * float(v - row.combo), 2) for i, v in g.combo.items() if i != item}})
     return out
 
 

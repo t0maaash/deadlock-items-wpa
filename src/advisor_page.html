@@ -42,6 +42,13 @@
   nav button[aria-selected=true] { color:var(--text); border-bottom-color:#3987e5; }
   nav button:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid #3987e5; outline-offset:-2px; }
   .new { display:inline-block; margin-left:6px; padding:0 6px; border-radius:9px; font-size:11px; background:#3987e5; color:#fff; }
+  .btn { background:#2a3038; color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit; font-weight:600;
+         padding:8px 14px; min-height:44px; cursor:pointer; }
+  .btn.main { background:#2a6fc0; border-color:#2a6fc0; color:#fff; } .btn:disabled { opacity:.5; cursor:default; }
+  .btn:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .swap { border-top:1px solid var(--line); padding:12px 0; } .swap:first-of-type { border-top:none; }
+  .swap .to { font-size:17px; font-weight:600; } .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .err { color:var(--neg); margin-top:8px; }
   .wide { grid-column:1 / -1; }
   .m-head { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
   .m-head b { font-size:19px; }
@@ -64,7 +71,14 @@
 <nav role="tablist">
   <button role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">Živě</button>
   <button role="tab" id="tab-match" aria-selected="false" aria-controls="view-match">Poslední zápas</button>
+  <button role="tab" id="tab-build" aria-selected="false" aria-controls="view-build">Můj build</button>
 </nav>
+<div id="view-build" role="tabpanel" aria-labelledby="tab-build" hidden>
+  <div id="b-wait" class="status" hidden></div>
+  <main id="build"></main>
+  <footer>Build se skládá z předmětů, které kupujete aspoň v 60 % posledních her s hrdinou na aktuálním patchi. Do hry se nic
+  nezapisuje: přijatou změnu si upravte ve svém buildu v Deadlocku. Situační předměty hlídá záložka Živě během zápasu.</footer>
+</div>
 <div id="view-match" role="tabpanel" aria-labelledby="tab-match" hidden>
   <div id="m-wait" class="status" hidden></div>
   <main id="match"></main>
@@ -158,17 +172,79 @@ const $ = id => document.getElementById(id);
 const TITLE = {live:"Poradce předmětů", meta:""};
 let view = "live", autoOpened = false;
 function showTitle() {
-  $("title").textContent = view === "live" ? TITLE.live : "Rozbor zápasu";
+  $("title").textContent = {live:TITLE.live, match:"Rozbor zápasu", build:"Můj build"}[view];
   $("meta").textContent = view === "live" ? TITLE.meta : "";
 }
 function show(v) {
   view = v;
-  for (const k of ["live", "match"]) { $("view-" + k).hidden = k !== v; $("tab-" + k).setAttribute("aria-selected", k === v); }
+  for (const k of ["live", "match", "build"]) { $("view-" + k).hidden = k !== v; $("tab-" + k).setAttribute("aria-selected", k === v); }
   if (v === "match" && current) { markSeen(newest); drawCurve(current); }
+  if (v === "build") loadBuilds();
   showTitle(); badge();
 }
 $("tab-live").onclick = () => { autoOpened = false; show("live"); };
 $("tab-match").onclick = () => { autoOpened = false; show("match"); };
+
+$("tab-build").onclick = () => { autoOpened = false; show("build"); };
+
+// ---- můj build ----
+let BUILDS = {}, bHero = null;
+async function loadBuilds() {
+  if (window.EMBED) BUILDS = window.EMBED.builds;
+  else try {
+    const r = await fetch("builds", {cache:"no-store"});
+    if (!r.ok) throw 0;
+    BUILDS = await r.json();
+  } catch (e) {
+    $("b-wait").hidden = false; $("b-wait").textContent = "Build teď není dostupný. Vypněte a znovu zapněte Deadlock."; return;
+  }
+  const ids = Object.keys(BUILDS).sort((a, b) => BUILDS[b].total - BUILDS[a].total);
+  $("b-wait").hidden = ids.length > 0;
+  $("b-wait").textContent = "Zatím žádný build. Ukáže se po 3 dohraných hrách se stejným hrdinou na aktuálním patchi.";
+  if (!ids.length) return;
+  if (!ids.includes(bHero)) bHero = current && ids.includes(String(current.hero_id)) ? String(current.hero_id) : ids[0];
+  renderBuild(ids);
+}
+async function buildAct(action, body) {
+  for (const b of document.querySelectorAll("#build .btn")) b.disabled = true;
+  let msg = null;
+  try {
+    const r = await fetch(`build/${bHero}/${action}`, {method:"POST", headers:{"X-Advisor":"1", "Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) msg = d.error;
+  } catch (e) { msg = "Nepodařilo se uložit – běží ještě spouštěč (Deadlock)?"; }
+  await loadBuilds();
+  if (msg) { const e = $("b-err"); e.textContent = msg; e.hidden = false; }
+}
+function renderBuild(ids) {
+  const h = BUILDS[bHero], cur = h.versions[h.versions.length - 1], prev = h.versions[h.versions.length - 2], ro = !!window.EMBED;
+  const it = i => h.info[i] || {name:"?", slot:"", tier:"", t:0, k:0};
+  const phases = [["Začátek (do 10. minuty)", 0, 600], ["Střed hry (10.–25. minuta)", 600, 1500], ["Pozdní hra (po 25. minutě)", 1500, 1e9]];
+  const fresh = prev ? cur.items.filter(i => !prev.items.includes(i)) : [], gone = prev ? prev.items.filter(i => !cur.items.includes(i)) : [];
+  const names = l => l.map(i => `<b>${esc(it(i).name)}</b>`).join(", ");
+  const sug = h.suggestions.length ? h.suggestions.map((s, k) => `
+      <div class="swap"><div class="to">${esc(s.item_name)} → ${esc(s.alt_name)}</div>
+        <div class="muted">Tier ${s.tier}. Vycházel lépe v ${s.wins} z ${s.n} vašich her, průměrně o ${loss(s.diff)} pb na nákup.${s.t ? ` Hráči hrdiny ho obvykle kupují kolem ${mmss(s.t)}.` : ""}</div>
+        ${ro ? "" : `<div class="row"><button class="btn main" data-k="${k}" data-a="accept">Přijmout</button><button class="btn" data-k="${k}" data-a="reject">Odmítnout</button></div>`}
+      </div>`).join("")
+    : `<div class="muted">${h.n_games < h.need ? `Na návrhy je potřeba ${h.need} her na aktuálním patchi, zatím máte ${h.n_games}.`
+        : "Žádná výměna teď nevychází dost jistě. Další návrh se může objevit po příští hře."}</div>`;
+  $("build").innerHTML = `
+  <section class="wide"><div class="m-head"><div><b>${esc(h.hero)}</b><div class="muted">verze ${cur.v} · ${esc(cur.note)} · her celkem: ${h.total}</div></div>
+    <select id="b-pick" aria-label="Vybrat hrdinu">${ids.map(i => `<option value="${i}"${i === bHero ? " selected" : ""}>${esc(BUILDS[i].hero)}</option>`).join("")}</select></div>
+    ${fresh.length ? `<div class="note" style="font-size:14px">Úprava pro build ve hře: odeberte ${names(gone)}, přidejte ${names(fresh)}.</div>` : ""}
+    <div id="b-err" class="err" role="alert" hidden></div></section>
+  <section class="wide"><h2>Návrhy změn</h2>${sug}</section>
+  ${phases.map(([t, lo, hi]) => { const l = cur.items.filter(i => it(i).t >= lo && it(i).t < hi); return l.length ? `<section><h2>${t}</h2>${l.map(i => `
+    <div class="item ${it(i).slot}"><span class="name">${esc(it(i).name)}${fresh.includes(i) ? '<span class="new">nově</span>' : ""}</span><span class="score">T${it(i).tier}</span>
+    <span class="why">${it(i).k ? `kupujete kolem ${mmss(it(i).t)}` : "zatím jste ho nekoupili"}${it(i).into ? ` · součástka pro ${esc(it(i).into)}` : ""}</span></div>`).join("")}</section>` : ""; }).join("")}
+  ${h.versions.length > 1 ? `<section><h2>Historie</h2>${[...h.versions].reverse().map(v => `
+    <div class="item"><span>Verze ${v.v}: ${esc(v.note)}<br><span class="muted">${when(v.at)}</span></span>
+    ${v === cur ? '<span class="muted">aktuální</span>' : ro ? "" : `<button class="btn" data-v="${v.v}">Vrátit</button>`}</div>`).join("")}</section>` : ""}`;
+  $("b-pick").onchange = e => { bHero = e.target.value; renderBuild(ids); };
+  for (const b of document.querySelectorAll("#build .btn")) b.onclick = () => b.dataset.v ? buildAct("revert", {v:Number(b.dataset.v)})
+    : buildAct(b.dataset.a, {item:h.suggestions[b.dataset.k].item, alt:h.suggestions[b.dataset.k].alt});
+}
 
 // ---- rozbor zápasu ----
 let matches = [], current = null, newest = null, known = null, chosen = false;
@@ -212,7 +288,7 @@ async function matchTick() {
 }
 async function openMatch(id) {
   let m;
-  if (window.EMBED) m = window.EMBED[id];
+  if (window.EMBED) m = window.EMBED.matches[id];
   else try {
     const r = await fetch("match/" + id, {cache:"no-store"});
     if (!r.ok) return;
@@ -303,8 +379,8 @@ function drawCurve(m) {
 let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => current && drawCurve(current), 150); });
 
 if (window.EMBED) {   // uložená stránka bez spouštěče: jen rozbory
-  document.querySelector("nav").hidden = true; document.querySelector("nav").style.display = "none";
-  matches = Object.values(window.EMBED).sort((a, b) => b.match_id - a.match_id); newest = matches.length ? matches[0].match_id : null;
+  $("tab-live").style.display = "none";
+  matches = Object.values(window.EMBED.matches).sort((a, b) => b.match_id - a.match_id); newest = matches.length ? matches[0].match_id : null;
   show("match");
   if (newest) openMatch(newest); else { $("m-wait").hidden = false; $("m-wait").textContent = "Zatím žádný rozebraný zápas."; }
 } else {

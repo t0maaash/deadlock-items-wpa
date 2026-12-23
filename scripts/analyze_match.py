@@ -20,6 +20,8 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import advisor  # noqa: E402
+import build_store  # noqa: E402
+import builds  # noqa: E402
 import gamelog  # noqa: E402
 import postgame_analysis as pa  # noqa: E402
 from postgame_analysis import mmss  # noqa: E402
@@ -67,6 +69,23 @@ def save(path: pathlib.Path, content: str) -> None:
     os.replace(tmp, path)
 
 
+def update_builds(a: advisor.Assets, ref: pa.Ref) -> None:
+    """Vlastní buildy a návrhy výměn ze všech rozborů na aktuálním patchi."""
+    state = ROOT / "data/pipeline_state.json"
+    since = json.loads(state.read_text(encoding="utf-8"))["window_start"] if state.exists() else 0
+    heroes: dict[int, list[dict]] = {}
+    for f in sorted(OUT.glob("*.json"), key=lambda f: int(f.stem)):
+        r = json.loads(f.read_text(encoding="utf-8"))
+        if "skipped" not in r and r["start_time"] >= since and len(r["buys"]) >= 8:   # nedohrané hry build zkreslují
+            heroes.setdefault(r["hero_id"], []).append(r)
+    pick = builds.pick_rates()
+    with build_store.Builds() as b:
+        for hero, games in heroes.items():
+            h = builds.update_hero(b.data.get(str(hero)), hero, games, a, ref.timing, pick, time.time())
+            if h:
+                b.data[str(hero)] = h
+
+
 def write_html() -> None:
     """Stejná stránka s vloženými daty: jde otevřít i po vypnutí hry, kdy spouštěč neběží."""
     data = {}
@@ -74,7 +93,9 @@ def write_html() -> None:
         d = json.loads(f.read_text(encoding="utf-8"))
         if "skipped" not in d:
             data[f.stem] = d
-    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+        for b in d.get("buys", []):
+            b.pop("diff", None)   # stránka to nepotřebuje
+    blob = json.dumps({"matches": data, "builds": build_store.load()}, ensure_ascii=False).replace("</", "<\\/")
     page = (ROOT / "src/advisor_page.html").read_text(encoding="utf-8")
     save(HTML, page.replace("window.EMBED = null;", f"window.EMBED = {blob};"))
 
@@ -106,6 +127,7 @@ def main() -> None:
         r = pa.analyze(a, ref, data, me)
         save(OUT / f"{r['match_id']}.json", json.dumps(r, ensure_ascii=False))
         print(text(r), end="\n\n")
+    update_builds(a, ref)
     write_html()
 
 
