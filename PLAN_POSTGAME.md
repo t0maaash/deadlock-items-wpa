@@ -1,0 +1,92 @@
+# Plán: rozbor po zápase a úpravy vlastních buildů
+
+Stav: návrh z 23. 12. 2026, zatím nic z toho není naprogramované.
+
+**Cíl:** po dohrání zápasu se na stránce poradce objeví rozbor nákupů. Z něj a z předchozích her poradce navrhne úpravy
+vašeho buildu pro daného hrdinu. Změna platí, až ji potvrdíte.
+
+## 1. Co je ověřené (23. 12.)
+
+| Otázka | Zjištění |
+|---|---|
+| Jsou data po zápase dostupné? | Ano, `/v1/matches/{id}/metadata`. U vašich 4 zápasů z 18.–21. 12. vše: nákupy a prodeje s časem, smrti, zdroje soulů, poškození po hráčích. Pátý (159550246, 23. 12.) vrátil 404: „Failed to fetch match salts“. |
+| Musí při zápase běžet poradce? | Ne. Stačí číslo zápasu. Rozbor tak půjde i pro hry, kde poradce selhal. |
+| Pozná se, který build jste měl zapnutý? | Částečně. Data obsahují první build zvolený na začátku hry: ve 3 ze 4 zápasů je, v jednom chybí. Obsah se podařilo stáhnout u 1 ze 3 (Grey Talon, cizí veřejný build, 10 kategorií). U Infernuse je jen id 7 bez obsahu. |
+| Dá se build ve hře přepsat programem? | Bezpečně zatím ne. Hra je drží v binárním `cached_hero_builds.kv3` (KV3 verze 5), který synchronizuje Steam Cloud; vyzkoušená knihovna `keyvalues3` ho neumí ani přečíst. API umí buildy jen číst. |
+
+**Důsledek:** „váš build“ bude uložený u poradce a zobrazený na jeho stránce. Do hry změnu přenesete ručně, rozbor vypíše
+přesně co odebrat, co přidat a kam. Do souborů hry poradce nezapisuje.
+
+## 2. Hlavní zásada: jeden zápas build nemění
+
+Výhra nebo prohra jednoho zápasu o předmětu neříká skoro nic, rozhoduje 12 hráčů a náhoda. Kdyby se build měnil podle
+výsledku, honil by šum. Proto:
+
+- **Jak dobrý předmět je**, určují modely ze statisíců zápasů (WPA po hrdinech + kontext + top hráči, tedy dnešní skóre).
+- **Vaše zápasy** určují, co z buildu opravdu kupujete, kdy, proti komu hrajete a kde se od lepší volby *opakovaně* odchylujete.
+- Rozbor jednoho zápasu je zpětná vazba. Návrh změny buildu vzniká až z více her se stejným hrdinou.
+
+## 3. Rozbor zápasu
+
+1. **Nákupy.** Pro každý nákup se složí stav hry v tu chvíli a spočítá se, jak by ho poradce seřadil mezi dostupnými předměty
+   stejného tieru: pořadí, rozdíl proti nejlepší volbě v pb a důvod. Ukážou se 3 nejlepší a 3 nejslabší rozhodnutí.
+2. **Načasování.** Kdy jste měl klíčové předměty proti obvyklému času u stejného hrdiny, a dlouho neutracené souly.
+3. **Průběh.** Křivka šance na výhru s vyznačenými nákupy a smrtmi.
+4. **Kdo vás zabíjel.** Poškození od jednotlivých nepřátel a jestli jste proti nim měl obranu.
+5. **Mimo itemy.** Souly za minutu, smrti a farma proti hráčům stejného hrdiny. Kvůli tomu, aby se prohra způsobená
+   něčím jiným nesváděla na build.
+
+Rozdíl v pb je odhad z průměru mnoha her, ne důkaz, že jiný nákup by zápas vyhrál. Stránka to tak musí psát.
+
+## 4. Úpravy buildu
+
+- **Výchozí build:** ten, který jste měl ve hře zvolený. Když chybí, složí se z vašich nejčastějších nákupů a potvrdíte ho.
+- **Struktura:** základ (kupovat vždy) podle fáze hry + situační předměty s podmínkou („proti Hazeovi“, „hodně spirit poškození“).
+- **Návrh výměny** vznikne, jen když platí vše:
+  - aspoň 5 her s hrdinou na aktuálním patchi,
+  - náhrada vychází lépe ve většině z nich a průměrný rozdíl je větší než jeho nejistota,
+  - je ve stejném tieru a fázi hry a nerozbije cestu přes komponenty.
+- Předmět výhodný jen proti některým nepřátelům jde do situačních, základ se nemění.
+- **Nejvýš 2 změny najednou**, každá s důvodem a tlačítky Přijmout / Odmítnout. Odmítnutý návrh se nevrací, dokud se nezmění data.
+- **Historie verzí** s možností vrátit se. Po novém patchi se build přepočítá hned, bez čekání na 5 her.
+- Živý poradce pak u doporučení označí, co je z vašeho buildu.
+
+Hranice (5 her, 2 změny) jsou výchozí odhad, doladí je kontrola 3 níže.
+
+## 5. Jak to poběží
+
+1. Číslo zápasu si poradce uloží při připojení (řádek v `console.log`, funguje už dnes).
+2. Po konci zkouší stáhnout data v prodlužujících se intervalech. Co se nestihne, dokončí při dalším zapnutí. Spouštěč
+   navázaný na Steam totiž končí 15 s po hře.
+3. Na stránce přibudou záložky **Poslední zápas** a **Můj build**.
+
+Soukromí: na API jde jen číslo zápasu a id buildu, nikdy číslo účtu. Rozbory a buildy zůstávají lokálně v `data/` mimo git.
+
+## 6. Kontroly
+
+1. **Shoda s živým poradcem:** na zápasech s logem musí rozbor z finálních dat dát ve stejném čase podobné pořadí.
+2. **Skóre rozhodnutí má smysl:** na odložených zápasech mají nákupy označené jako dobré vyšší reziduum WPA než označené jako slabé.
+3. **Úpravy buildu pomáhají:** u hráčů s mnoha hrami za stejného hrdinu se návrh složí ze starších her. V novějších hrách musí
+   mít navržené předměty vyšší reziduum než ty nahrazené, a to víc než náhodná výměna ve stejném tieru.
+   **Když to nevyjde, automatické návrhy se nezapnou** a zůstane jen rozbor.
+4. **Stabilita:** přidání jednoho zápasu nesmí build překlápět tam a zpět.
+
+Z vašich vlastních her účinek průkazně ověřit nepůjde, bude jich málo.
+
+## 7. Fáze
+
+| Fáze | Obsah | Hotovo, když |
+|---|---|---|
+| **A. Data** | Seznam vlastních zápasů, stahování s opakováním, změřit za jak dlouho po hře jsou data a jak často chybí. | Nový zápas se stáhne sám. Go/no-go: data chodí dost rychle a spolehlivě. |
+| **B. Rozbor** | Výpočet z části 3, kontroly 1 a 2, zpětně vaše 4 zápasy. | Rozbor vašich posledních her sedí s tím, co si z nich pamatujete. |
+| **C. Stránka** | Záložka Poslední zápas. | Po hře se rozbor objeví bez příkazu. |
+| **D. Build** | Výchozí build, návrhy výměn, kontroly 3 a 4, záložka Můj build, verze. | Kontrola 3 vyšla a návrhy jdou přijmout i vrátit. |
+| **E. Propojení** | Označení buildu v živém poradci, přepočet po patchi v denní aktualizaci. | Živé doporučení a build si neodporují bez vysvětlení. |
+
+Zápis přímo do hry není součástí plánu. Vrátit se k němu má smysl, jen pokud se objeví oficiální cesta.
+
+## 8. Rizika
+
+- Data některých zápasů z API nepřijdou. Stránka to musí napsat, ne mlčet.
+- Hrdinové, které hrajete málo, 5 her na patch nenasbírají. Zůstane u nich rozbor a obecný doporučený build.
+- Street Brawl se vynechá, modely ho neumějí.
