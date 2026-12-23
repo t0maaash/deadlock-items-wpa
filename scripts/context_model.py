@@ -192,10 +192,10 @@ def main() -> None:
 
         # kandidáti: stejný tier, ještě nevlastněný (+ koupený předmět)
         con.register("te_ids", te[["pid"]])
-        cand = con.execute("""
+        cand = con.execute(f"""
           SELECT s.pid, i.item_id
           FROM s SEMI JOIN te_ids USING (pid)
-          JOIN read_csv('data/tags/items.csv') i ON i.tier = s.tier
+          JOIN read_csv('{(ROOT / 'data/tags/items.csv').as_posix()}') i ON i.tier = s.tier
           WHERE i.item_id = s.item_id OR NOT list_contains(s.owned_items, i.item_id)
         """).df()
         cand = cand[cand.item_id.isin(items.index)]

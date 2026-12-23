@@ -92,8 +92,14 @@ Z vašich vlastních her účinek průkazně ověřit nepůjde, bude jich málo.
 - **Po patchi:** `update_pipeline.py` po přepočtu WPA obnoví srovnávací data a pustí `analyze_match.py --rescore` (dohromady asi
   minuta). Hry ze staršího patche si nechají původní rozbor, přepočítá se jen hodnocení pro build. Na návrhy se tak nečeká na nové
   hry a dřívější odmítnutí přestanou platit. Vyzkoušeno na kopii dat se simulovaným patchem.
-- **Omezení:** nová WPA mají po patchi několik dnů zpoždění (data lake). Kontextový model, šance na výhru a tabulka předmětů
-  (`data/tags/items.csv`) se s patchem samy nepřetrénují, takže nový předmět poradce nenabídne, dokud se tabulka neobnoví.
+- **Omezení:** nová WPA mají po patchi několik dnů zpoždění (data lake). 
+- **Nové předměty a modely** (`scripts/refresh_models.py`, volá denní aktualizace): po patchi nebo při změně předmětů znovu složí
+  tabulku předmětů a hrdinů a naučí kontextový model i šanci na výhru. Poradci je předá, jen když projdou kontrolou na zápasech,
+  na kterých se neučily; jinak zůstanou předchozí. Pokusy se zapisují do `reports/model_refresh.csv`.
+  - Předmět se zařadí až od 500 nákupů v normální hře. API teď vrací 69 vánočních předmětů, které si nikdo nekoupil.
+  - Zkouška 23. 12. bez předání: 13 minut, 33 402 zápasů k učení, 12 382 ke kontrole. Signál nového modelu 1,11 ± 0,19 (1 = přesný),
+    proti současnému −0,17 ± 0,16 pb, tedy srovnatelné. Současný model je ze stejného patche, proto zůstal.
+  - Zbývá ruční: předmět s úplně novým druhem vlastnosti nedostane tag (výpis „bez tagu“ v logu) a váhy skóre 0,48 a 1,05 se neladí.
 
 ### Výsledek fáze A (23. 12.)
 

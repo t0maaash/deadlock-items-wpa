@@ -215,6 +215,33 @@ def fetch_api(start: int, end: int | None) -> None:
     (ROOT / "reports/deadlock_api_item_wpa.json").write_text(json.dumps(r.json()), encoding="utf-8")
 
 
+def update_own(new_data: bool) -> None:
+    """Modely poradce, vlastní rozbory a buildy (jen místně). Selhání nesmí zastavit publikaci stránky."""
+    model = ROOT / "data/models/context_hgb.joblib"
+    before = model.stat().st_mtime if model.exists() else 0
+    try:   # sám pozná, jestli je potřeba (nový patch nebo jiné předměty)
+        run(PY, "scripts/refresh_models.py")
+    except (Exception, SystemExit) as e:  # noqa: BLE001 – run() hlásí selhání přes SystemExit
+        log(f"obnova modelů selhala ({e}); poradce dál používá předchozí, zkusí se při příštím spuštění")
+    if not new_data and (model.stat().st_mtime if model.exists() else 0) == before:
+        return
+    try:
+        run(PY, "scripts/build_postgame_ref.py")
+        if (ROOT / "data/postgame/raw").exists():
+            run(PY, "scripts/analyze_match.py", "--rescore")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        log(f"přepočet vlastních buildů selhal ({e}); zůstávají předchozí")
+
+
+def commit(msg: str) -> None:
+    subprocess.run(["git", "add", "reports", "data/tags"], cwd=ROOT, check=True)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
+        subprocess.run(["git", "-c", f"user.email={GIT_EMAIL}", "commit", "-q", "-m",
+                        msg + "\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"], cwd=ROOT, check=True)
+        subprocess.run(["git", "push", "-q", "origin", "main"], cwd=ROOT, check=True)
+        log("reporty commitnuté a pushnuté")
+
+
 def pid_alive(pid: int) -> bool:
     if sys.platform == "win32":
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
@@ -278,6 +305,9 @@ def main() -> None:
         state.update(status="publish" if not state.get("published") else "unchanged", checked_at=int(time.time()))
         STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
         log("beze změny")
+        update_own(new_data=False)
+        if args.push:
+            commit("Obnova modelů poradce")
         return
 
     if new_window:
@@ -315,20 +345,11 @@ def main() -> None:
         run(PY, "scripts/build_pro_counters.py")
     except (Exception, SystemExit) as e:  # noqa: BLE001 – run() hlásí selhání přes SystemExit
         print(f"build_pro_counters selhal ({e}); poradce použije stará data top hráčů", flush=True)
-    try:  # vlastní rozbory a buildy podle nových dat (jen místně); ani tohle nesmí zastavit publikaci
-        run(PY, "scripts/build_postgame_ref.py")
-        if (ROOT / "data/postgame/raw").exists():
-            run(PY, "scripts/analyze_match.py", "--rescore")
-    except (Exception, SystemExit) as e:  # noqa: BLE001
-        print(f"přepočet vlastních buildů selhal ({e}); zůstávají předchozí", flush=True)
-
     if args.push:
-        msg = f"Automatický přepočet: {w['title']} ({n_matches:,} zápasů)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-        subprocess.run(["git", "add", "reports"], cwd=ROOT, check=True)
-        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
-            subprocess.run(["git", "-c", f"user.email={GIT_EMAIL}", "commit", "-q", "-m", msg], cwd=ROOT, check=True)
-            subprocess.run(["git", "push", "-q", "origin", "main"], cwd=ROOT, check=True)
-            log("reporty commitnuté a pushnuté")
+        commit(f"Automatický přepočet: {w['title']} ({n_matches:,} zápasů)")
+    update_own(new_data=True)
+    if args.push:
+        commit("Obnova modelů poradce")
     log(f"hotovo: {n_matches:,} zápasů, stav 'publish'")
 
 

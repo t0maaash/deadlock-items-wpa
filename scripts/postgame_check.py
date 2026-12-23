@@ -78,7 +78,8 @@ def sample_context(n: int, batch: int = 1000) -> str:
 
 
 def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, chunk: int = 20_000) -> pd.DataFrame:
-    items = cm.item_table()
+    items = a.items   # kódy předmětů musí být ty, se kterými se učil model
+    con.register("shop", items.reset_index()[["item_id", "tier"]])
     order = list(items.index)
     pos = {i: k for k, i in enumerate(order)}
     hmax = 256
@@ -95,7 +96,7 @@ def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, c
         con.register("te_ids", part.reset_index()[["pid"]])
         cand = con.execute("""
           SELECT s.pid, i.item_id FROM s SEMI JOIN te_ids USING (pid)
-          JOIN read_csv('data/tags/items.csv') i ON i.tier = s.tier
+          JOIN shop i ON i.tier = s.tier
           WHERE i.item_id = s.item_id OR (NOT list_contains(s.owned_items, i.item_id) AND NOT EXISTS (
             SELECT 1 FROM parts p WHERE p.part = i.item_id AND list_contains(s.owned_items, p.item_id)))""").df()
         con.unregister("te_ids")
@@ -109,14 +110,16 @@ def score(con: duckdb.DuckDBPyConnection, te: pd.DataFrame, a: advisor.Assets, c
         p = lift[hero[:, None], en, pd.Series(ids).map(pos).to_numpy()[:, None]].sum(1)
         cand["combo"] = 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * ctx + advisor.PRO_W * p)
         cand["base"] = 100 * (advisor.COMBO_W["hero"] * hw + advisor.COMBO_W["ctx"] * ctx)
+        cand["ctx"] = 100 * ctx
         cand["bought"] = ids == rows.item_id.to_numpy()
         g = cand.groupby("pid")
         cand["rank"] = g.combo.rank(ascending=False, method="first")
         cand["gap"] = g.combo.transform("max") - cand.combo
         cand["rel"] = cand.combo - g.combo.transform("mean")
         cand["rank_base"] = g.base.rank(ascending=False, method="first")
+        cand["rel_ctx"] = cand.ctx - g.ctx.transform("mean")
         cand["n_cand"] = g.combo.transform("size")
-        out.append(cand[cand.bought].set_index("pid")[["rank", "rank_base", "gap", "rel", "n_cand"]])
+        out.append(cand[cand.bought].set_index("pid")[["rank", "rank_base", "gap", "rel", "rel_ctx", "n_cand"]])
         log(f"{min(lo + chunk, len(te)):,}/{len(te):,}")
     return te.join(pd.concat(out))
 
@@ -126,6 +129,18 @@ def boot(d: pd.DataFrame, f, rng, n: int = 200) -> tuple[float, float]:
     _, mm = np.unique(d.match_id.to_numpy(), return_inverse=True)
     k = mm.max() + 1
     return f(np.ones(len(d))), float(np.std([f(rng.poisson(1.0, k)[mm]) for _ in range(n)], ddof=1))
+
+
+def quality(f: pd.DataFrame, slope: float, slope_se: float) -> dict:
+    """Rozložení průměrné ztráty na nákup po hráčích; f = výstup score() pro celé zápasy s account_id."""
+    pm = f.groupby(["match_id", "account_id"]).agg(gap=("gap", "mean"), top3=("rank", lambda r: (r <= 3).mean()),
+                                                   n=("gap", "size"), hero_id=("hero_id", "first"))
+    pm = pm[pm.n >= 8]
+    qs = [round(q, 2) for q in np.arange(0.05, 1, 0.05)]
+    log(f"rozložení z {len(pm):,} hráčů: medián ztráty {pm.gap.median():.2f} pb na nákup, top 3 u {pm.top3.median():.0%}")
+    return {"n": len(pm), "q": qs, "gap": pm.gap.quantile(qs).round(3).tolist(),
+            "top3": pm.top3.quantile(qs).round(3).tolist(), "slope": slope, "slope_se": slope_se,
+            "hero_gap": {int(h): g.gap.quantile(qs).round(3).tolist() for h, g in pm.groupby("hero_id") if len(g) >= 150}}
 
 
 def main() -> None:
@@ -177,15 +192,7 @@ def main() -> None:
 
     # rozložení po hráčích se současnými WPA, stejně jako rozbor vlastních zápasů
     f = score(con, te.loc[te.match_id % 12 == 0, [c for c in df.columns if c != "pid"]].reset_index(), advisor.load_assets())
-    pm = f.groupby(["match_id", "account_id"]).agg(gap=("gap", "mean"), top3=("rank", lambda r: (r <= 3).mean()),
-                                                   n=("gap", "size"), hero_id=("hero_id", "first"))
-    pm = pm[pm.n >= 8]
-    qs = [round(q, 2) for q in np.arange(0.05, 1, 0.05)]
-    qual = {"n": len(pm), "q": qs, "gap": pm.gap.quantile(qs).round(3).tolist(),
-            "top3": pm.top3.quantile(qs).round(3).tolist(), "slope": est, "slope_se": se,
-            "hero_gap": {int(h): g.gap.quantile(qs).round(3).tolist() for h, g in pm.groupby("hero_id") if len(g) >= 150}}
-    (ROOT / "data/models/postgame_quality.json").write_text(json.dumps(qual, indent=1), encoding="utf-8")
-    log(f"rozložení z {len(pm):,} hráčů: medián ztráty {pm.gap.median():.2f} pb na nákup, top 3 u {pm.top3.median():.0%}")
+    (ROOT / "data/models/postgame_quality.json").write_text(json.dumps(quality(f, est, se), indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

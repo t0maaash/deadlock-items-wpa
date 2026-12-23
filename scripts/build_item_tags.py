@@ -4,6 +4,9 @@ Tag dostane předmět, který má některou z vlastností s kladnou hodnotou. Z�
 TechResist < 0) znamená snížení odolnosti nepřítele a dává tag `shred`; u vlastností v ANY_SIGN stačí
 nenulová hodnota. Ruční výjimky jsou v OVERRIDES (přidat / odebrat tag podle názvu předmětu).
 
+Předmět tieru 1–4 se zařadí, jen když ho hráči v normální hře opravdu kupují (data/states/purchase). API totiž vrací
+i předměty z jiných režimů a svátečních eventů (12/2026: 69 vánočních, za 270 tisíc normálních zápasů 0 nákupů).
+
     python scripts/build_item_tags.py
 
 Výstup: data/tags/items.csv (v gitu) – jeden řádek na shop předmět, sloupce = tagy 0/1.
@@ -12,11 +15,13 @@ from __future__ import annotations
 
 import pathlib
 
+import duckdb
 import pandas as pd
 import requests
 
 API = "https://api.deadlock-api.com/v1/assets/items"
 OUT = pathlib.Path("data/tags/items.csv")
+MIN_BUYS = 500   # nákupů v okně
 
 # tag -> vlastnosti (stačí jedna nenulová)
 RULES: dict[str, tuple[str, ...]] = {
@@ -74,9 +79,14 @@ def value(v: dict) -> float:
 
 def main() -> None:
     items = requests.get(API, timeout=60).json()
+    buys = dict(duckdb.sql("SELECT item_id, count(*) FROM 'data/states/purchase/*.parquet' GROUP BY 1").fetchall())
+    unused = []
     rows = []
     for it in items:
         if it.get("type") != "upgrade" or not it.get("shopable"):
+            continue
+        if it.get("item_tier") in (1, 2, 3, 4) and buys.get(it["id"], 0) < MIN_BUYS:
+            unused.append(it["name"])
             continue
         props = it.get("properties") or {}
         row = {"item_id": it["id"], "name": it["name"], "slot": it.get("item_slot_type"),
@@ -95,7 +105,9 @@ def main() -> None:
     df = pd.DataFrame(rows).sort_values(["slot", "tier", "name"])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT, index=False)
-    print(f"{len(df)} předmětů -> {OUT}")
+    print(f"{len(df)} předmětů -> {OUT}; vynecháno {len(unused)} nekupovaných: {', '.join(unused[:8])}")
+    bare = df.loc[df[list(RULES)].sum(axis=1) == 0, "name"].tolist()
+    print(f"bez tagu (zkontrolovat RULES): {', '.join(bare) or 'nic'}")
     for tag in RULES:
         names = df.loc[df[tag] == 1, "name"].tolist()
         print(f"{tag} ({len(names)}): {', '.join(names)}")

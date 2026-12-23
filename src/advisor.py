@@ -75,18 +75,19 @@ def load_parts() -> dict[int, set[int]]:
     return {i: walk(i) for i in direct}
 
 
-def load_assets() -> Assets:
-    b = joblib.load(ROOT / "data/models/context_hgb.joblib")
+def load_assets(base: pathlib.Path = ROOT) -> Assets:
+    """`base`: odkud vzít modely a tagy (scripts/refresh_models.py zkouší nové ve vlastní složce)."""
+    b = joblib.load(base / "data/models/context_hgb.joblib")
     items = b["items"].set_index("item_id")
-    heroes = pd.read_csv(ROOT / "data/tags/heroes.csv").set_index("hero_id")
+    heroes = pd.read_csv(base / "data/tags/heroes.csv").set_index("hero_id")
     name_to_id = {n: i for i, n in items.name.items()}
     hw = pd.read_csv(ROOT / "reports/hero_wpa.csv")
     hero_wpa = {(int(r.hero_id), name_to_id[r.name]): r.wpa_shrunk / 100
                 for r in hw.itertuples() if r.name in name_to_id}
     gw = pd.read_csv(ROOT / "reports/wpa_items.csv")
     global_wpa = {name_to_id[r.name]: r.wpa / 100 for r in gw.itertuples() if r.name in name_to_id}
-    wp = ROOT / "data/models/live_wp.joblib"
-    ref_path = ROOT / "data/models/ctx_reference.json"
+    wp = base / "data/models/live_wp.joblib"
+    ref_path = base / "data/models/ctx_reference.json"
     ref = {int(k): {c: (np.nan if v is None else v) for c, v in d.items()}
            for k, d in json.loads(ref_path.read_text(encoding="utf-8")).items()} if ref_path.exists() else {}
     pro, pro_meta = load_pro()

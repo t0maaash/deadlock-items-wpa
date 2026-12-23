@@ -67,6 +67,8 @@ python scripts/test_advisor_parity.py                    # rysy poradce = rysy t
 
 ## Automatický přepočet
 
+Po patchi obnoví i předměty a modely živého poradce (`scripts/refresh_models.py`, s kontrolou před nasazením).
+
 `scripts/update_pipeline.py` denně (naplánovaný úkol v aplikaci Claude, 5:00) zjistí ze Steam News nejnovější update hry,
 vybere okno dat od posledního updatu, po kterém je aspoň 200 tisíc zápasů, stáhne nové soubory z data lake, přepočítá
 celou pipeline, commitne reporty a připraví data stránky; úkol je pak nahraje na stránku. Stav je v `data/pipeline_state.json`.

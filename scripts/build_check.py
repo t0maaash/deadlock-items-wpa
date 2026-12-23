@@ -105,7 +105,7 @@ def load_buys(a: advisor.Assets) -> pd.DataFrame:
 
 def score_alts(a: advisor.Assets, rows: pd.DataFrame, elig: pd.DataFrame, chunk: int = 40_000) -> pd.DataFrame:
     """diff = skóre náhrady − skóre koupeného předmětu ve chvíli nákupu; jen náhrady, které šly koupit."""
-    items = cm.item_table()
+    items = a.items   # kódy předmětů musí být ty, se kterými se učil model
     pos = {i: k for k, i in enumerate(items.index)}
     pro = a.pro.reset_index()
     pro = pro[pro.item_id.isin(pos)]
