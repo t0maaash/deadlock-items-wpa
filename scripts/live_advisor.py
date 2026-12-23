@@ -30,6 +30,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import advisor  # noqa: E402
+import build_store  # noqa: E402
 from gamelog import END_RE, GAME, account_id, log_event  # noqa: E402
 from live_probe import API, CLOCK_SQL, PLAYER_SQL, TICKRATE, decode_upgrade, pick_match, sse  # noqa: E402
 
@@ -79,6 +80,15 @@ def wait_for_match(stop: threading.Event, after: int = 0) -> tuple[int, int] | N
             elif ev[0] == "exit" or (found and found[0] == ev[1]):
                 found = None
     return None
+
+
+def my_build(hero_id: int) -> dict | None:
+    """Uložený build hrdiny. Čte se pokaždé znovu, aby platila i změna přijatá během hry; chyba rady nezastaví."""
+    try:
+        h = build_store.load().get(str(hero_id))
+        return h if h and h["versions"] else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def match_ended(match_id: int, pos: list[int]) -> bool:
@@ -193,7 +203,8 @@ def follow(a: advisor.Assets, match_id: int, me: int | None, base: dict, start_t
                 if not h or game_s > h[-1][0]:
                     h.append((game_s, float(p["hero_damage"] or 0)))
             d5 = {acc: next((d for g, d in reversed(h) if g <= game_s - 300), 0.0) for acc, h in dmg_hist.items()}
-            rec = advisor.recommend(a, state, me, game_s, d5, top_n=OPTS["top_n"], pro_weight=OPTS["pro_weight"])
+            rec = advisor.recommend(a, state, me, game_s, d5, top_n=OPTS["top_n"], pro_weight=OPTS["pro_weight"],
+                                    build=my_build(next(s["hero_id"] for s in state if s["account_id"] == me)))
             delay = now - start_time - game_s if start_time else None
             set_state(status="živě", rec=rec, delay_s=delay, game_s=game_s)
             mine = next(s for s in state if s["account_id"] == me)

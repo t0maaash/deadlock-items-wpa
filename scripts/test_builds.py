@@ -60,6 +60,39 @@ def test_update():
     assert bs.items(h) == [2, 7] and len(h["versions"]) == 2 and not h["suggestions"]
 
 
+def test_patch():
+    """S novým patchem přestane platit odmítnutí, build a historie zůstanou."""
+    h = hero() | {"window": {"start": 1, "title": "A"}, "rejected": [{"item": 1, "alt": 2, "games": 6}]}
+    h["info"] = {str(i): {"name": str(i), "t": i} for i in (1, 3)}
+    g = [{"hero": "X", "buys": []} for _ in range(3)]
+    same = builds.update_hero(h, 9, g, None, None, None, 0, {"start": 1, "title": "A"})
+    assert same["rejected"]
+    h["versions"].append({"v": 2, "at": 0, "items": [3], "note": ""})
+    new = builds.update_hero(h, 9, g, None, None, None, 0, {"start": 2, "title": "B"})
+    assert not new["rejected"] and bs.items(new) == [3] and new["window"]["title"] == "B"
+
+
+def test_plan():
+    """Živě: vlastněné a dávno přeskočené předměty zmizí, horší volba dostane vysvětlení, stejně dobrá ne."""
+    import types
+
+    import advisor
+    cand = pd.DataFrame({"tier": 3, "slot": ["weapon", "weapon", "weapon", "weapon", "vitality"], "name": list("ABCDE"), "combo": [.00, .03, .025, -.01, .04], "combo_rel": 0.0},
+                        index=[1, 2, 3, 4, 5])
+    old, advisor.reasons = advisor.reasons, lambda *a: ["důvod"]
+    b = {"versions": [{"items": [1, 3, 4, 9]}], "info": {"1": {"t": 900}, "3": {"t": 1000}, "4": {"t": 100}, "9": {"t": 950}}}
+    p = advisor.build_plan(types.SimpleNamespace(), cand, {}, {}, b, 800)
+    advisor.reasons = old
+    assert [x["item_id"] for x in p] == [1, 3]      # 4 je dávno po čase, 9 už mám
+    # B je stejného typu, proto má přednost před lepším E; u předmětu 3 zbývá jen E jiného typu
+    assert p[0]["better"]["name"] == "B" and p[0]["better"]["same_slot"] and p[0]["better"]["gap_pb"] == 3.0 and p[0]["better"]["why"] == ["důvod"]
+    assert p[1]["better"]["name"] == "E" and not p[1]["better"]["same_slot"] and p[1]["rank"] == 3
+    b["versions"][0]["items"].append(5)
+    advisor.reasons = lambda *a: []
+    assert advisor.build_plan(types.SimpleNamespace(), cand, {}, {}, b, 800)[1]["better"] is None   # E už v buildu je
+    advisor.reasons = old
+
+
 def hero():
     s = {"item": 1, "alt": 2, "item_name": "A", "alt_name": "B", "alt_info": {"name": "B"}}
     return {"total": 6, "versions": [{"v": 1, "at": 0, "items": [1, 3], "note": ""}], "rejected": [], "info": {},
@@ -96,6 +129,6 @@ def test_actions():
     assert list(bs.load(d / "builds.json")) == ["1"]   # po chybě se nic nepřepíše
 
 
-for t in (test_rule, test_update, test_actions):
+for t in (test_rule, test_update, test_patch, test_plan, test_actions):
     t()
     print(t.__name__, "OK")

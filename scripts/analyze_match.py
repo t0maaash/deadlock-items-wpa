@@ -3,6 +3,8 @@
     python scripts/analyze_match.py                # všechny stažené zápasy, které ještě nemají rozbor
     python scripts/analyze_match.py 159550246      # vypsat (a přepočítat) jeden zápas
     python scripts/analyze_match.py --all          # přepočítat všechny
+    python scripts/analyze_match.py --rescore      # po nových datech (volá update_pipeline.py): rozbory z aktuálního patche
+                                                   # celé, u starších her jen hodnocení pro návrhy buildu
 
 Vstup: data/postgame/raw (scripts/postgame.py), výstup: data/postgame/analysis/<id>.json a
 data/postgame/rozbor.html (stránka s posledními zápasy, funguje i bez spouštěče). Nic se nikam neposílá.
@@ -64,24 +66,37 @@ def text(r: dict) -> str:
 
 
 def save(path: pathlib.Path, content: str) -> None:
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")   # spouštěč a denní aktualizace mohou běžet zároveň
     tmp.write_text(content, encoding="utf-8")
     os.replace(tmp, path)
 
 
-def update_builds(a: advisor.Assets, ref: pa.Ref) -> None:
-    """Vlastní buildy a návrhy výměn ze všech rozborů na aktuálním patchi."""
+def data_window() -> dict:
+    """Patch, ze kterého jsou aktuální WPA."""
     state = ROOT / "data/pipeline_state.json"
-    since = json.loads(state.read_text(encoding="utf-8"))["window_start"] if state.exists() else 0
+    s = json.loads(state.read_text(encoding="utf-8")) if state.exists() else {}
+    return {"start": s.get("window_start", 0), "title": s.get("window_title", "")}
+
+
+def keep_verdict(old: dict, new: dict) -> dict:
+    """Rozbor hry ze staršího patche zůstane, jaký byl (platil pro tehdejší hru); nové je jen hodnocení pro build."""
+    diff = {(b["t"], b["item_id"]): b["diff"] for b in new["buys"]}
+    for b in old["buys"]:
+        b["diff"] = diff.get((b["t"], b["item_id"]), {})
+    return old
+
+
+def update_builds(a: advisor.Assets, ref: pa.Ref) -> None:
+    """Vlastní buildy a návrhy výměn z posledních her. Starší patch nevadí, hry se přehodnocují (--rescore)."""
     heroes: dict[int, list[dict]] = {}
     for f in sorted(OUT.glob("*.json"), key=lambda f: int(f.stem)):
         r = json.loads(f.read_text(encoding="utf-8"))
-        if "skipped" not in r and r["start_time"] >= since and len(r["buys"]) >= 8:   # nedohrané hry build zkreslují
+        if "skipped" not in r and len(r["buys"]) >= 8:   # nedohrané hry build zkreslují
             heroes.setdefault(r["hero_id"], []).append(r)
     pick = builds.pick_rates()
     with build_store.Builds() as b:
         for hero, games in heroes.items():
-            h = builds.update_hero(b.data.get(str(hero)), hero, games, a, ref.timing, pick, time.time())
+            h = builds.update_hero(b.data.get(str(hero)), hero, games, a, ref.timing, pick, time.time(), data_window())
             if h:
                 b.data[str(hero)] = h
 
@@ -104,11 +119,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("match_id", type=int, nargs="*")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--rescore", action="store_true")
     ap.add_argument("--account", type=int, help="váš account id (jinak z account_*.stats)")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     files = [RAW / f"{m}.json.gz" for m in args.match_id] or sorted(RAW.glob("*.json.gz"))
-    if not (args.all or args.match_id):
+    if not (args.all or args.rescore or args.match_id):
         files = [f for f in files if not (OUT / f"{f.name.split('.')[0]}.json").exists()]
     if not files:
         print("žádný nový zápas k rozboru (všechny přepočítá --all)")
@@ -125,8 +141,11 @@ def main() -> None:
             save(OUT / f"{f.name.split('.')[0]}.json", json.dumps({"skipped": "není normální hra 6 na 6"}))
             continue
         r = pa.analyze(a, ref, data, me)
-        save(OUT / f"{r['match_id']}.json", json.dumps(r, ensure_ascii=False))
-        print(text(r), end="\n\n")
+        out = OUT / f"{r['match_id']}.json"
+        if args.rescore and out.exists() and r["start_time"] < data_window()["start"]:
+            r = keep_verdict(json.loads(out.read_text(encoding="utf-8")), r)
+        save(out, json.dumps(r, ensure_ascii=False))
+        print(f"{r['match_id']} přehodnocen" if args.rescore else text(r) + "\n")
     update_builds(a, ref)
     write_html()
 

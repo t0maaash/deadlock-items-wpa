@@ -11,6 +11,7 @@
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
   header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px 18px; align-items:baseline; }
   header h1 { font-size:17px; margin:0; }
+  [hidden] { display:none !important; }
   .muted { color:var(--muted); }
   main { display:grid; gap:12px; padding:12px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
   section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
@@ -41,6 +42,8 @@
                padding:8px 12px; min-height:44px; cursor:pointer; }
   nav button[aria-selected=true] { color:var(--text); border-bottom-color:#3987e5; }
   nav button:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid #3987e5; outline-offset:-2px; }
+  .mine { display:inline-block; margin-left:6px; padding:0 6px; border-radius:9px; font-size:11px; border:1px solid var(--muted); }
+  .score.warn { color:#e0b040; }
   .new { display:inline-block; margin-left:6px; padding:0 6px; border-radius:9px; font-size:11px; background:#3987e5; color:#fff; }
   .btn { background:#2a3038; color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit; font-weight:600;
          padding:8px 14px; min-height:44px; cursor:pointer; }
@@ -76,7 +79,7 @@
 <div id="view-build" role="tabpanel" aria-labelledby="tab-build" hidden>
   <div id="b-wait" class="status" hidden></div>
   <main id="build"></main>
-  <footer>Build se skládá z předmětů, které kupujete aspoň v 60 % posledních her s hrdinou na aktuálním patchi. Do hry se nic
+  <footer>Build se skládá z předmětů, které kupujete aspoň v 60 % posledních her s hrdinou. Po novém patchi se návrhy přepočítají z nových dat. Do hry se nic
   nezapisuje: přijatou změnu si upravte ve svém buildu v Deadlocku. Situační předměty hlídá záložka Živě během zápasu.</footer>
 </div>
 <div id="view-match" role="tabpanel" aria-labelledby="tab-match" hidden>
@@ -89,6 +92,7 @@
 <div id="view-live" role="tabpanel" aria-labelledby="tab-live">
 <div id="status" class="status">Načítám…</div>
 <main id="main" hidden>
+  <section id="plan-box" class="wide" hidden><h2>Další z vašeho buildu</h2><div id="plan"></div></section>
   <section><h2>Co koupit dál</h2><div id="recs"></div></section>
   <section><h2>Hrozby (nepřátelé podle net worth)</h2>
     <table><thead><tr><th>Hrdina</th><th class="r">NW</th><th class="r">Podíl</th><th class="r">K/D/A</th><th class="r" title="Podíl hrdiny na poškození hrdinů, které nepřátelský tým dal za posledních ~5 minut">Dmg 5 min</th></tr></thead>
@@ -130,12 +134,21 @@ async function tick() {
     (st.delay_s ? ` · zpoždění ${Math.round(st.delay_s)} s` : "") + (age != null && age > 30 ? ` · data stará ${age} s` : "");
   showTitle();
 
+  const plan = rec.build_plan;
+  $("plan-box").hidden = !plan;
+  if (plan) $("plan").innerHTML = plan.length ? plan.map(p => `
+    <div class="item ${p.slot}"><span class="name">${esc(p.name)} <span class="muted">T${p.tier}</span></span>
+      <span class="score ${p.better && p.better.same_slot ? "warn" : "pos"}">${p.better && p.better.same_slot ? "zvažte výměnu" : "podle buildu"}</span>
+      <span class="why">${p.better ? `${p.better.same_slot ? "teď vychází líp" : `z jiného typu (${esc(p.better.slot)}) teď vychází líp`} <b>${esc(p.better.name)}</b> o ${loss(p.better.gap_pb)} pb${p.better.why.length ? " – " + p.better.why.map(esc).join(" · ") : ""}`
+        : "nic mimo build teď není lepší aspoň o 1 pb"} · obvykle kupujete kolem ${mmss(p.usual_t)}</span>
+    </div>`).join("") : '<div class="muted">Z buildu už máte vše, co se v této fázi hry kupuje. Dál se řiďte seznamem níže.</div>';
+
   const tiers = Object.keys(rec.recs).map(Number).filter(t => !(t === 1 && rec.t > 900)).sort((a, b) => b - a);
   document.getElementById("recs").innerHTML = tiers.map(t => `
     <div class="tier"><div class="tier-h">${TIER[t] || "Tier " + t}</div>
     ${rec.recs[t].map(r => `
       <div class="item ${r.slot}">
-        <span class="name">${esc(r.name)}${r.pro_pb >= 0.3 ? `<span class="pro" title="Top hráči s vaším hrdinou ho proti těmto nepřátelům kupují častěji (+${r.pro_pb.toFixed(1)} pb ke skóre)">PRO</span>` : ""}</span>
+        <span class="name">${esc(r.name)}${r.pro_pb >= 0.3 ? `<span class="pro" title="Top hráči s vaším hrdinou ho proti těmto nepřátelům kupují častěji (+${r.pro_pb.toFixed(1)} pb ke skóre)">PRO</span>` : ""}${r.in_build ? '<span class="mine">v buildu</span>' : ""}</span>
         <span class="score ${r.score_pb >= 0 ? "pos" : "neg"}">${pb(r.score_pb)} pb</span>
         <span class="why">${r.why.length ? r.why.map(esc).join(" · ") : "bez výrazného důvodu – blízko průměru"}</span>
       </div>`).join("")}
@@ -200,7 +213,7 @@ async function loadBuilds() {
   }
   const ids = Object.keys(BUILDS).sort((a, b) => BUILDS[b].total - BUILDS[a].total);
   $("b-wait").hidden = ids.length > 0;
-  $("b-wait").textContent = "Zatím žádný build. Ukáže se po 3 dohraných hrách se stejným hrdinou na aktuálním patchi.";
+  $("b-wait").textContent = "Zatím žádný build. Ukáže se po 3 dohraných hrách se stejným hrdinou.";
   if (!ids.length) return;
   if (!ids.includes(bHero)) bHero = current && ids.includes(String(current.hero_id)) ? String(current.hero_id) : ids[0];
   renderBuild(ids);
@@ -227,10 +240,10 @@ function renderBuild(ids) {
         <div class="muted">Tier ${s.tier}. Vycházel lépe v ${s.wins} z ${s.n} vašich her, průměrně o ${loss(s.diff)} pb na nákup.${s.t ? ` Hráči hrdiny ho obvykle kupují kolem ${mmss(s.t)}.` : ""}</div>
         ${ro ? "" : `<div class="row"><button class="btn main" data-k="${k}" data-a="accept">Přijmout</button><button class="btn" data-k="${k}" data-a="reject">Odmítnout</button></div>`}
       </div>`).join("")
-    : `<div class="muted">${h.n_games < h.need ? `Na návrhy je potřeba ${h.need} her na aktuálním patchi, zatím máte ${h.n_games}.`
+    : `<div class="muted">${h.n_games < h.need ? `Na návrhy je potřeba ${h.need} her s hrdinou, zatím máte ${h.n_games}.`
         : "Žádná výměna teď nevychází dost jistě. Další návrh se může objevit po příští hře."}</div>`;
   $("build").innerHTML = `
-  <section class="wide"><div class="m-head"><div><b>${esc(h.hero)}</b><div class="muted">verze ${cur.v} · ${esc(cur.note)} · her celkem: ${h.total}</div></div>
+  <section class="wide"><div class="m-head"><div><b>${esc(h.hero)}</b><div class="muted">verze ${cur.v} · ${esc(cur.note)} · her celkem: ${h.total}${h.window && h.window.title ? ` · data z patche ${esc(h.window.title)}` : ""}</div></div>
     <select id="b-pick" aria-label="Vybrat hrdinu">${ids.map(i => `<option value="${i}"${i === bHero ? " selected" : ""}>${esc(BUILDS[i].hero)}</option>`).join("")}</select></div>
     ${fresh.length ? `<div class="note" style="font-size:14px">Úprava pro build ve hře: odeberte ${names(gone)}, přidejte ${names(fresh)}.</div>` : ""}
     <div id="b-err" class="err" role="alert" hidden></div></section>

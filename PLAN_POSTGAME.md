@@ -1,6 +1,6 @@
 # Plán: rozbor po zápase a úpravy vlastních buildů
 
-Stav: fáze A–D hotové 23. 12. 2026, fáze E zatím ne. Oproti plánu fáze D nemá situační předměty a build se skládá vždy z vašich
+Stav: všechny fáze (A–E) hotové 23. 12. 2026. Oproti plánu fáze D nemá situační předměty a build se skládá vždy z vašich
 nákupů, ne z buildu ve hře ([proč](reports/postgame_phaseD_2026-12-23.md)).
 
 **Cíl:** po dohrání zápasu se na stránce poradce objeví rozbor nákupů. Z něj a z předchozích her poradce navrhne úpravy
@@ -82,7 +82,18 @@ Z vašich vlastních her účinek průkazně ověřit nepůjde, bude jich málo.
 | **B. Rozbor** | Výpočet z části 3, kontroly 1 a 2, zpětně vaše 4 zápasy. | Rozbor vašich posledních her sedí s tím, co si z nich pamatujete. **Spočítáno 23. 12.**, obě kontroly prošly, posouzení hráčem zbývá ([report](reports/postgame_phaseB_2026-12-23.md)). |
 | **C. Stránka** | Záložka Poslední zápas. | Po hře se rozbor objeví bez příkazu. **Hotovo 23. 12.** Spouštěč po stažení dat sám pustí `scripts/analyze_match.py`; v testu na skutečném zápase byl rozbor hotový 7 s po spuštění stahování a stránka ho sama otevřela. Během hry zůstávají vepředu živé rady. Kvůli spouštěči přes Steam, který končí 15 s po hře, se ukládá i `data/postgame/rozbor.html` s posledními 30 zápasy. |
 | **D. Build** | Výchozí build, návrhy výměn, kontroly 3 a 4, záložka Můj build, verze. | Kontrola 3 vyšla a návrhy jdou přijmout i vrátit. |
-| **E. Propojení** | Označení buildu v živém poradci, přepočet po patchi v denní aktualizaci. | Živé doporučení a build si neodporují bez vysvětlení. |
+| **E. Propojení** | Označení buildu v živém poradci, přepočet po patchi v denní aktualizaci. | Živé doporučení a build si neodporují bez vysvětlení. **Hotovo 23. 12.** (výsledky níže). |
+
+### Výsledek fáze E (23. 12.)
+
+- **Živě:** předměty z buildu mají štítek „v buildu“ a sekce „Další z vašeho buildu“ ukazuje nejbližší 4. Když mimo build vychází
+  něco aspoň o 1 pb líp, je u toho co, o kolik a proč. „Zvažte výměnu“ jen u stejného typu, jiný typ je poznámka.
+  Na 151 snímcích z vlastních her nebyl žádný rozpor bez vysvětlení; „zvažte výměnu“ mělo 175 ze 493 položek.
+- **Po patchi:** `update_pipeline.py` po přepočtu WPA obnoví srovnávací data a pustí `analyze_match.py --rescore` (dohromady asi
+  minuta). Hry ze staršího patche si nechají původní rozbor, přepočítá se jen hodnocení pro build. Na návrhy se tak nečeká na nové
+  hry a dřívější odmítnutí přestanou platit. Vyzkoušeno na kopii dat se simulovaným patchem.
+- **Omezení:** nová WPA mají po patchi několik dnů zpoždění (data lake). Kontextový model, šance na výhru a tabulka předmětů
+  (`data/tags/items.csv`) se s patchem samy nepřetrénují, takže nový předmět poradce nenabídne, dokud se tabulka neobnoví.
 
 ### Výsledek fáze A (23. 12.)
 

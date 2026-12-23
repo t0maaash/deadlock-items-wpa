@@ -230,10 +230,13 @@ def score_candidates(a: Assets, players: list[dict], me: int, t: float, dmg_5min
 
 
 def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: dict[int, float],
-              tiers: tuple[int, ...] = (1, 2, 3, 4), top_n: int = 6, pro_weight: float = PRO_W) -> dict:
+              tiers: tuple[int, ...] = (1, 2, 3, 4), top_n: int = 6, pro_weight: float = PRO_W,
+              build: dict | None = None) -> dict:
+    """`build`: uložený build hrdiny (scripts/build_store.py); předměty z něj se označí a přidá se `build_plan`."""
     mine = next(p for p in players if p["account_id"] == me)
     cand, ctx = score_candidates(a, players, me, t, dmg_5min_ago, tiers, pro_weight)
     recs = {}
+    in_build = set(build["versions"][-1]["items"]) if build else set()
     for tier, g in cand.groupby("tier"):
         top = g.sort_values("combo", ascending=False).head(top_n)
         recs[int(tier)] = [{"item_id": int(i), "name": r["name"], "slot": r.slot, "cost": int(r.cost),
@@ -241,11 +244,45 @@ def recommend(a: Assets, players: list[dict], me: int, t: float, dmg_5min_ago: d
                             "ctx_pb": round(100 * r.ctx_rel, 2), "sit_pb": round(100 * r.sit_rel, 2),
                             "pro_pb": round(100 * r.pro_w_rel, 2), "pro_lift": round(float(r.pro_top_lift), 2),
                             "pro_vs": a.heroes.name.get(int(r.pro_top_enemy), ""),
-                            "why": reasons(r, ctx, mine, a)}
+                            "in_build": int(i) in in_build, "why": reasons(r, ctx, mine, a)}
                            for i, r in top.iterrows()]
     return {"t": t, "me": me, "hero_id": mine["hero_id"], "win_prob": ctx["pre_wp"], "context": ctx,
             "pro_meta": a.pro_meta, "pro_weight": pro_weight,
-            "recs": recs, "threats": threats(a, players, mine, dmg_5min_ago), "enemy_profile": enemy_profile(ctx)}
+            "build_plan": build_plan(a, cand, ctx, mine, build, t) if build else None, "recs": recs, "threats": threats(a, players, mine, dmg_5min_ago), "enemy_profile": enemy_profile(ctx)}
+
+
+BUILD_SAME_PB = 1.0      # menší rozdíl skóre = stejně dobrá volba (stejná hranice jako v rozboru po zápase)
+BUILD_LATE_S = 600       # předmět, který obvykle kupuji o víc než 10 min dřív, jsem nejspíš vynechal schválně
+
+
+def build_plan(a: Assets, cand: pd.DataFrame, ctx: dict, mine: dict, build: dict, t: float, n: int = 4) -> list[dict]:
+    """Další předměty z vlastního buildu podle obvyklého času a jejich skóre teď.
+
+    Když v tieru vychází jiný předmět zřetelně lépe, `better` řekne který, o kolik a proč. `better.same_slot`: je stejného
+    typu, tedy výměna, jakou by směl navrhnout i Můj build (src/builds.py); má přednost před předmětem jiného typu.
+    """
+    out = []
+    items = build["versions"][-1]["items"]
+    for i in sorted(items, key=lambda i: build["info"].get(str(i), {}).get("t", 0)):
+        usual = build["info"].get(str(i), {}).get("t", 0)
+        if i not in cand.index or usual < t - BUILD_LATE_S:   # už ho mám (nebo jeho vylepšení), nebo je po něm
+            continue
+        row = cand.loc[i]
+        g = cand[(cand.tier == row.tier) & ~cand.index.isin(items)].sort_values("combo", ascending=False)
+        g = g[100 * (g.combo - row.combo) >= BUILD_SAME_PB]
+        better = None
+        if len(g):
+            same = g[g.slot == row.slot]
+            j = (same if len(same) else g).index[0]
+            b = g.loc[j]
+            better = {"item_id": int(j), "name": b["name"], "slot": b.slot, "gap_pb": round(100 * float(b.combo - row.combo), 2),
+                      "same_slot": bool(len(same)), "why": reasons(b, ctx, mine, a)}
+        out.append({"item_id": int(i), "name": row["name"], "slot": row.slot, "tier": int(row.tier), "usual_t": int(usual),
+                    "score_pb": round(100 * float(row.combo_rel), 2),
+                    "rank": int((cand[cand.tier == row.tier].combo > row.combo).sum()) + 1, "better": better})
+        if len(out) == n:
+            break
+    return out
 
 
 def reasons(r: pd.Series, c: dict[str, float], mine: dict, a: Assets | None = None) -> list[str]:

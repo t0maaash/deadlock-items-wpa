@@ -313,8 +313,14 @@ def main() -> None:
     run(PY, "scripts/export_dashboard.py")
     try:  # volby top hráčů pro živého poradce (nové okno); výpadek API nesmí zastavit publikaci
         run(PY, "scripts/build_pro_counters.py")
-    except Exception as e:  # noqa: BLE001
+    except (Exception, SystemExit) as e:  # noqa: BLE001 – run() hlásí selhání přes SystemExit
         print(f"build_pro_counters selhal ({e}); poradce použije stará data top hráčů", flush=True)
+    try:  # vlastní rozbory a buildy podle nových dat (jen místně); ani tohle nesmí zastavit publikaci
+        run(PY, "scripts/build_postgame_ref.py")
+        if (ROOT / "data/postgame/raw").exists():
+            run(PY, "scripts/analyze_match.py", "--rescore")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        print(f"přepočet vlastních buildů selhal ({e}); zůstávají předchozí", flush=True)
 
     if args.push:
         msg = f"Automatický přepočet: {w['title']} ({n_matches:,} zápasů)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"

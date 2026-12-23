@@ -16,7 +16,7 @@ import pathlib
 import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIN_GAMES = 5        # her s hrdinou na aktuálním patchi
+MIN_GAMES = 5        # her s hrdinou
 LAST_GAMES = 10      # starší hry se neberou
 CORE = 0.6           # podíl her, ve kterých předmět koupím, aby patřil do základu
 USUAL = 0.4          # tolik už stačí, aby se nenavrhoval jako novinka
@@ -123,8 +123,11 @@ def usual_items(games: list[dict]) -> tuple[list[int], dict[str, dict]]:
 
 
 def update_hero(old: dict | None, hero_id: int, games: list[dict], a, timing: pd.DataFrame,
-                pick: pd.DataFrame, now: float) -> dict | None:
-    """Přepočte build a návrhy hrdiny. games: rozbory od nejstaršího, jen na aktuálním patchi."""
+                pick: pd.DataFrame, now: float, window: dict | None = None) -> dict | None:
+    """Přepočte build a návrhy hrdiny. games: rozbory od nejstaršího, `diff` ohodnocený aktuálními daty.
+
+    window: okno dat {start, title} z denní aktualizace. S novým patchem přestávají platit dřívější odmítnutí.
+    """
     total, games = len(games), games[-LAST_GAMES:]
     if not games or (old is None and len(games) < SHOW):
         return old
@@ -133,6 +136,10 @@ def update_hero(old: dict | None, hero_id: int, games: list[dict], a, timing: pd
     if len(h["versions"]) <= 1 and len(games) >= SHOW:   # dokud jste nic nezměnil, build sleduje vaše zvyky
         h["versions"] = [{"v": 1, "at": now, "items": ids, "note": f"z vašich {len(games)} her"}]
     h["info"] = h["info"] | info
+    if window:
+        if h.get("window", window)["start"] != window["start"]:
+            h["rejected"] = []
+        h["window"] = window
     h.update(n_games=len(games), total=total, need=MIN_GAMES, updated=now, suggestions=[])
     if len(games) < MIN_GAMES or not h["versions"]:
         return h

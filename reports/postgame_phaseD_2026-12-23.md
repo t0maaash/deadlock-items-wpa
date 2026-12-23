@@ -7,7 +7,8 @@ jsou zapnuté. Důkaz je středně silný (z 2,2 a 2,6), proto jde o doporučen�
 
 `src/builds.py`, přepočítá se po každém rozboru zápasu:
 
-- **Build** = předměty koupené aspoň v 60 % posledních 10 her s hrdinou na aktuálním patchi. Nedohrané hry se nepočítají.
+- **Build** = předměty koupené aspoň v 60 % posledních 10 her s hrdinou. Hry ze staršího patche se
+  od fáze E přehodnocují aktuálními daty (kontrola 3 běžela uvnitř jednoho patche). Nedohrané hry se nepočítají.
 - **Výměna** jen za předmět stejného tieru a typu, který s hrdinou kupují aspoň 3 % hráčů a není součástkou ani vylepšením
   jiného obvyklého předmětu tieru 2–4.
 - Náhrada musí mít ve chvíli nákupu vyšší skóre průměrně aspoň o 1 pb, aspoň v 60 % her, a rozdíl musí být větší než 2 SE.
