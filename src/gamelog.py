@@ -20,12 +20,11 @@ def account_id() -> int:
 
 
 def log_event(line: bytes) -> tuple[str, int] | None:
-    """Událost z řádku console.log: ("join", zápas), ("end", zápas) nebo ("exit", 0) při vypnutí hry."""
+    """Událost z řádku console.log: ("join", zápas), ("end", zápas) nebo ("exit", 0) při vypnutí hry. Zápas 0 se přeskočí."""
     text = line.decode("utf-8", "replace")
-    if m := END_RE.search(text):
-        return "end", int(m.group(1))
-    if m := MATCH_RE.search(text):
-        return "join", int(m.group(1))
+    for kind, regex in (("end", END_RE), ("join", MATCH_RE)):
+        if m := regex.search(text):
+            return (kind, int(m.group(1))) if int(m.group(1)) else None
     return ("exit", 0) if "Source2Shutdown" in text else None
 
 

@@ -47,7 +47,7 @@ class Assets:
     items: pd.DataFrame          # index item_id: name, slot, tier, cost, tagy, code
     heroes: pd.DataFrame         # index hero_id: name, spirit_share, hard_cc, soft_cc, heal
     hero_wpa: dict[tuple[int, int], float]   # (hero_id, item_id) -> WPA v pravděpodobnosti
-    global_wpa: dict[int, float]
+    global_wpa: dict[int, float]             # předmět bez vlastní hodnoty u hrdiny; očištěno o hrdiny stejně jako hero_wpa
     wp_model: object | None
     ctx_ref: dict[int, dict[str, float]]   # medián kontextu po 5min úsecích (scripts/build_live_models.py)
     pro: pd.DataFrame | None = None        # index (hero_id, enemy_id, item_id): lift, buys, m_vs
@@ -94,7 +94,7 @@ def load_assets(base: pathlib.Path = ROOT) -> Assets:
     hw = pd.read_csv(ROOT / "reports/hero_wpa.csv")
     hero_wpa = {(int(r.hero_id), name_to_id[r.name]): r.wpa_shrunk / 100
                 for r in hw.itertuples() if r.name in name_to_id}
-    gw = pd.read_csv(ROOT / "reports/wpa_items.csv")
+    gw = pd.read_csv(ROOT / "reports/wpa_items_hero_adjusted.csv")
     global_wpa = {name_to_id[r.name]: r.wpa / 100 for r in gw.itertuples() if r.name in name_to_id}
     wp = base / "data/models/live_wp.joblib"
     ref_path = base / "data/models/ctx_reference.json"

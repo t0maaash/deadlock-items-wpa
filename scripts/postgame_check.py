@@ -52,7 +52,7 @@ def old_assets(rev: str) -> advisor.Assets:
     a.hero_wpa = {(int(r.hero_id), ids[r.name]): r.wpa_shrunk / 100
                   for r in git_csv(rev, "reports/hero_wpa.csv").itertuples() if r.name in ids}
     a.global_wpa = {ids[r.name]: r.wpa / 100
-                    for r in git_csv(rev, "reports/wpa_items.csv").itertuples() if r.name in ids}
+                    for r in git_csv(rev, "reports/wpa_items_hero_adjusted.csv").itertuples() if r.name in ids}
     a.mu.team = oos_team()
     return a
 

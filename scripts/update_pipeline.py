@@ -42,6 +42,7 @@ STATE = ROOT / "data/pipeline_state.json"
 VERSIONS = ROOT / "data/version_history.json"
 LOCK = ROOT / "data/pipeline.lock"
 EXTRA = ROOT / "config/extra_updates.json"
+PUSH = ROOT / "data/push_pending"   # commit, který se ještě nepodařilo pushnout
 RAW = ROOT / "data/raw"
 PY = sys.executable
 STEAM = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1422450&count=100&maxlength=1"
@@ -69,7 +70,9 @@ def track_versions(items: list[dict]) -> list[dict]:
     now = int(time.time())
     try:
         active = requests.get("https://api.deadlock-api.com/v1/matches/active", timeout=60).json()
-    except requests.RequestException as e:
+        if not isinstance(active, list):   # limit nebo chyba API přijde jako objekt
+            raise ValueError(str(active)[:200])
+    except (requests.RequestException, ValueError) as e:
         log(f"compat_version: /active nedostupné ({e})")
         active = []
     seen: dict[str, int] = {}
@@ -78,16 +81,16 @@ def track_versions(items: list[dict]) -> list[dict]:
         if v is not None:
             seen[str(v)] = min(seen.get(str(v), m["start_time"]), m["start_time"])
     vers = hist["versions"]
+    # před cyklem: dobíhající zápasy staré verze jí hned nastaví last_seen = teď a oznámení by se už nenašlo
+    lo = max((x["last_seen"] for x in vers.values()), default=None)
     for v, first_start in seen.items():
         if v in vers:
             vers[v]["last_seen"] = now
             continue
-        prev = max(vers.values(), key=lambda x: x["last_seen"], default=None)
         entry = {"first_seen": now, "first_start": first_start, "last_seen": now, "boundary": None}
-        if prev is None:
+        if lo is None:
             log(f"compat_version {v}: první záznam historie (bez hranice)")
         else:
-            lo = prev["last_seen"]
             cand = [n for n in items if lo < int(n["date"]) <= now]
             if cand:
                 n = max(cand, key=lambda n: int(n["date"]))
@@ -246,12 +249,21 @@ def update_own(new_data: bool) -> None:
 
 
 def commit(msg: str) -> None:
-    subprocess.run(["git", "add", "reports", "data/tags"], cwd=ROOT, check=True)
-    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
-        subprocess.run(["git", "-c", f"user.email={GIT_EMAIL}", "commit", "-q", "-m",
-                        msg + "\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"], cwd=ROOT, check=True)
-        subprocess.run(["git", "push", "-q", "origin", "main"], cwd=ROOT, check=True)
-        log("reporty commitnuté a pushnuté")
+    """Commitne a pushne reporty. Chyba gitu (třeba výpadek sítě) nesmí zastavit zbytek přepočtu; push se příště zopakuje."""
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        git("add", "reports", "data/tags")
+        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
+            git("-c", f"user.email={GIT_EMAIL}", "commit", "-q", "-m",
+                msg + "\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
+            PUSH.touch()
+        if PUSH.exists():
+            git("push", "-q", "origin", "main")
+            PUSH.unlink()
+            log("reporty commitnuté a pushnuté")
+    except subprocess.CalledProcessError as e:
+        log(f"git selhal, zkusí se při příštím spuštění: {e.stderr.strip()[-300:]}")
 
 
 def pid_alive(pid: int) -> bool:
@@ -322,18 +334,26 @@ def main() -> None:
             commit("Obnova modelů poradce")
         return
 
-    if new_window:
+    # Okno, pro které jsou data v data/raw. Po nedokončeném běhu je novější než pipeline_state.json; bez něj by se při každém
+    # dalším pokusu smazala a stahovala znovu.
+    work = RAW / "window.json"
+    raw_start, raw_end = json.loads(work.read_text(encoding="utf-8")) if work.exists() else (state.get("window_start"),
+                                                                                             state.get("window_end"))
+    if raw_start != w["ts"]:
         log("nové okno: mažu lokální mezivýsledky předchozího")
         for d in ("data/raw", "data/states", "data/purchase_wp", "data/oof"):
             shutil.rmtree(ROOT / d, ignore_errors=True)
     RAW.mkdir(parents=True, exist_ok=True)
-    keep = set(names)
+    # posunul se konec okna (update doplněný dodatečně): soubory, které přes něj sahají, jsou oříznuté jinde
+    cut = min((e for e in (end, raw_end) if e), default=None) if end != raw_end else None
+    keep = {out_name(f) for f in files if cut is None or f["max_start_time"] < cut}
     for p in RAW.glob("*.parquet"):
         if p.stem not in keep:
-            log(f"  zastaralý soubor (už není v manifestu/okně): {p.name}")
+            log(f"  zastaralý soubor (už není v manifestu/okně nebo se změnil konec okna): {p.name}")
             p.unlink()
             for k in ("heroes", "purchase", "train"):
                 (ROOT / "data/states" / k / p.name).unlink(missing_ok=True)
+    work.write_text(json.dumps([w["ts"], end]), encoding="utf-8")
 
     ingest(files, w["ts"], end)
     run(PY, "scripts/build_states.py", "data/raw/*.parquet")
