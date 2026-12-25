@@ -2,15 +2,19 @@
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
 import types
 
 import duckdb
+import joblib
+import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
+import advisor  # noqa: E402
 import build_states  # noqa: E402
 import lake  # noqa: E402
 import refresh_models as rm  # noqa: E402
@@ -204,7 +208,23 @@ def test_views():
         lake.manifest = old
 
 
+def test_fallback():
+    """Předmět, který hrdina skoro nekupuje: obecná hodnota očištěná o hrdiny, snížená o RARE_WPA."""
+    base = pathlib.Path(tempfile.mkdtemp())
+    (base / "data/models").mkdir(parents=True)
+    (base / "data/tags").mkdir()
+    shutil.copy(ROOT / "data/tags/heroes.csv", base / "data/tags/heroes.csv")
+    items = pd.read_csv(ROOT / "data/tags/items.csv")
+    joblib.dump({"model": None, "ctx": [], "item_tags": (), "hero_codes": {}, "items": items}, base / "data/models/context_hgb.joblib")
+    a = advisor.load_assets(base)
+    wpa = pd.read_csv(ROOT / "reports/wpa_items_hero_adjusted.csv").set_index("name").wpa
+    own = pd.read_csv(ROOT / "reports/hero_wpa.csv").set_index(["hero_id", "name"]).wpa_shrunk
+    assert len(a.global_wpa) > 100 and len(a.hero_wpa) > 1000
+    assert all(abs(v - (wpa[a.items.at[i, "name"]] / 100 - advisor.RARE_WPA)) < 1e-9 for i, v in a.global_wpa.items())
+    assert all(abs(v - own[h, a.items.at[i, "name"]] / 100) < 1e-9 for (h, i), v in a.hero_wpa.items())
+
+
 for t in (test_reason, test_verdict, test_hand_over, test_pipeline, test_versions, test_raw_files, test_push, test_train_times,
-          test_views):
+          test_views, test_fallback):
     t()
     print(t.__name__, "OK")
