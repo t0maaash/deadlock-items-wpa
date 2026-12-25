@@ -1,157 +1,157 @@
 tier,name,slot,buys,wpa_unadjusted,wpa,se,wpa_low,wpa_high,significant
-1,Grit,vitality,533775.0,0.65,0.47,0.06,0.35,0.59,True
-1,Mystic Expansion,spirit,1160258.0,0.57,0.39,0.03,0.33,0.45,True
-1,Melee Lifesteal,vitality,509114.0,0.49,0.38,0.06,0.26,0.5,True
-1,Rebuttal,vitality,100994.0,0.49,0.34,0.14,0.07,0.61,True
-1,Mystic Burst,spirit,1127251.0,0.25,0.19,0.03,0.13,0.25,True
-1,Spirit Strike,spirit,445631.0,0.21,0.12,0.06,0.0,0.24,False
-1,Sprint Boots,vitality,829804.0,0.21,0.06,0.04,-0.02,0.14,False
-1,Extra Health,vitality,622948.0,0.21,0.06,0.05,-0.04,0.16,False
-1,Close Quarters,weapon,646995.0,0.18,0.03,0.05,-0.07,0.13,False
-1,Restorative Shot,weapon,744345.0,0.12,0.03,0.05,-0.07,0.13,False
-1,Extra Charge,spirit,1093089.0,0.18,0.01,0.04,-0.07,0.09,False
-1,High-Velocity Rounds,weapon,711004.0,0.1,-0.04,0.05,-0.14,0.06,False
-1,Extra Spirit,spirit,1539093.0,0.05,-0.12,0.03,-0.18,-0.06,True
-1,Headshot Booster,weapon,245054.0,-0.15,-0.19,0.09,-0.37,-0.01,True
-1,Extended Magazine,weapon,524948.0,-0.16,-0.36,0.06,-0.48,-0.24,True
-1,Extra Stamina,vitality,771318.0,-0.28,-0.4,0.04,-0.48,-0.32,True
-1,Mystic Regeneration,spirit,282414.0,-0.38,-0.55,0.08,-0.71,-0.39,True
-1,Monster Rounds,weapon,600534.0,-0.32,-0.56,0.05,-0.66,-0.46,True
-1,Rapid Rounds,weapon,649873.0,-0.39,-0.59,0.05,-0.69,-0.49,True
-1,Extra Regen,vitality,609900.0,-0.41,-0.61,0.05,-0.71,-0.51,True
-1,Healing Rite,vitality,153369.0,-1.39,-1.63,0.11,-1.85,-1.41,True
-1,Rusted Barrel,spirit,87938.0,-1.51,-1.65,0.15,-1.94,-1.36,True
-1,Golden Goose Egg,spirit,74404.0,-1.97,-2.21,0.17,-2.54,-1.88,True
-2,Enchanter's Emblem,vitality,626878.0,1.6,1.47,0.05,1.37,1.57,True
-2,Healbane,vitality,846444.0,1.51,1.35,0.04,1.27,1.43,True
-2,Weapon Shielding,vitality,144133.0,1.24,1.06,0.11,0.84,1.28,True
-2,Mystic Slow,spirit,129700.0,1.04,0.81,0.11,0.59,1.03,True
-2,Bullet Resist Shredder,spirit,416256.0,0.91,0.68,0.06,0.56,0.8,True
-2,Spirit Shielding,vitality,305440.0,0.83,0.65,0.07,0.51,0.79,True
-2,Mystic Vulnerability,spirit,791630.0,0.84,0.61,0.04,0.53,0.69,True
-2,Battle Vest,vitality,777359.0,0.77,0.61,0.04,0.53,0.69,True
-2,Reactive Barrier,vitality,325022.0,0.72,0.59,0.07,0.45,0.73,True
-2,Suppressor,spirit,152657.0,0.78,0.49,0.11,0.27,0.71,True
-2,Trophy Collector,vitality,516403.0,0.54,0.42,0.06,0.3,0.54,True
-2,Spirit Lifesteal,vitality,860309.0,0.64,0.41,0.04,0.33,0.49,True
-2,Stalker,weapon,442449.0,0.48,0.4,0.06,0.28,0.52,True
-2,Melee Charge,weapon,320257.0,0.48,0.28,0.07,0.14,0.42,True
-2,Enduring Speed,vitality,734087.0,0.42,0.24,0.04,0.16,0.32,True
-2,Debuff Reducer,vitality,283076.0,0.35,0.19,0.07,0.05,0.33,True
-2,Duration Extender,spirit,504371.0,0.31,0.14,0.05,0.04,0.24,True
-2,Opening Rounds,weapon,559146.0,0.23,0.08,0.06,-0.04,0.2,False
-2,Long Range,weapon,198657.0,0.01,0.04,0.09,-0.14,0.22,False
-2,Cold Front,spirit,300506.0,0.03,0.03,0.08,-0.13,0.19,False
-2,Fleetfoot,weapon,262032.0,0.18,-0.01,0.08,-0.17,0.15,False
-2,Improved Spirit,spirit,1513002.0,0.08,-0.07,0.03,-0.13,-0.01,True
-2,Spirit Shredder,weapon,202613.0,0.05,-0.14,0.09,-0.32,0.04,False
-2,Quicksilver Reload,spirit,544886.0,0.06,-0.14,0.06,-0.26,-0.02,True
-2,Guardian Ward,vitality,144054.0,0.06,-0.16,0.11,-0.38,0.06,False
-2,Split Shot,weapon,94040.0,0.13,-0.17,0.14,-0.44,0.1,False
-2,Mystic Shot,weapon,297351.0,-0.16,-0.18,0.08,-0.34,-0.02,True
-2,Titanic Magazine,weapon,613153.0,0.02,-0.18,0.05,-0.28,-0.08,True
-2,Compress Cooldown,spirit,1037603.0,-0.15,-0.27,0.03,-0.33,-0.21,True
-2,Swift Striker,weapon,684737.0,-0.1,-0.28,0.05,-0.38,-0.18,True
-2,Arcane Surge,spirit,273133.0,-0.06,-0.31,0.08,-0.47,-0.15,True
-2,Recharging Rush,weapon,215179.0,-0.3,-0.38,0.09,-0.56,-0.2,True
-2,Bullet Lifesteal,vitality,405604.0,-0.19,-0.39,0.06,-0.51,-0.27,True
-2,Weakening Headshot,weapon,160642.0,-0.3,-0.46,0.1,-0.66,-0.26,True
-2,Healing Booster,vitality,369563.0,-0.23,-0.47,0.07,-0.61,-0.33,True
-2,Slowing Bullets,weapon,129396.0,-0.38,-0.47,0.11,-0.69,-0.25,True
-2,Restorative Locket,vitality,33088.0,-0.35,-0.51,0.23,-0.96,-0.06,True
-2,Return Fire,vitality,23156.0,-0.46,-0.55,0.26,-1.06,-0.04,True
-2,Active Reload,weapon,142328.0,-0.44,-0.74,0.12,-0.98,-0.5,True
-2,Intensifying Magazine,weapon,100346.0,-0.52,-0.83,0.14,-1.1,-0.56,True
-2,Slowing Hex,spirit,288299.0,-0.72,-0.89,0.08,-1.05,-0.73,True
-2,Spirit Sap,spirit,34170.0,-0.98,-1.08,0.22,-1.51,-0.65,True
-2,Kinetic Dash,weapon,130954.0,-1.19,-1.34,0.12,-1.58,-1.1,True
-3,Torment Pulse,spirit,403757.0,1.85,1.68,0.06,1.56,1.8,True
-3,Spirit Resilience,vitality,750751.0,1.11,0.94,0.04,0.86,1.02,True
-3,Heroic Aura,weapon,79679.0,1.07,0.85,0.14,0.58,1.12,True
-3,Spirit Snatch,spirit,437445.0,0.71,0.61,0.06,0.49,0.73,True
-3,Bullet Resilience,vitality,153519.0,0.74,0.57,0.1,0.37,0.77,True
-3,Greater Expansion,spirit,989214.0,0.71,0.52,0.03,0.46,0.58,True
-3,Decay,spirit,89367.0,0.65,0.51,0.14,0.24,0.78,True
-3,Fortitude,vitality,552548.0,0.59,0.46,0.05,0.36,0.56,True
-3,Dispel Magic,vitality,410035.0,0.56,0.44,0.06,0.32,0.56,True
-3,Lifestrike,vitality,338080.0,0.6,0.44,0.07,0.3,0.58,True
-3,Hollow Point,weapon,146957.0,0.45,0.41,0.1,0.21,0.61,True
-3,Superior Duration,spirit,639597.0,0.5,0.33,0.04,0.25,0.41,True
-3,Hunter's Aura,weapon,304205.0,0.39,0.33,0.07,0.19,0.47,True
-3,Healing Nova,vitality,48501.0,0.58,0.32,0.18,-0.03,0.67,False
-3,Tesla Bullets,weapon,264559.0,0.58,0.25,0.08,0.09,0.41,True
-3,Point Blank,weapon,345814.0,0.31,0.17,0.06,0.05,0.29,True
-3,Rapid Recharge,spirit,926566.0,0.24,0.05,0.04,-0.03,0.13,False
-3,Alchemical Fire,weapon,41935.0,0.18,0.02,0.19,-0.35,0.39,False
-3,Burst Fire,weapon,363356.0,0.2,-0.02,0.06,-0.14,0.1,False
-3,Sharpshooter,weapon,236495.0,-0.11,-0.08,0.08,-0.24,0.08,False
-3,Stamina Mastery,vitality,522272.0,-0.05,-0.12,0.05,-0.22,-0.02,True
-3,Toxic Bullets,weapon,428250.0,0.03,-0.2,0.06,-0.32,-0.08,True
-3,Tankbuster,spirit,1077059.0,-0.18,-0.24,0.03,-0.3,-0.18,True
-3,Superior Cooldown,spirit,1207864.0,-0.12,-0.24,0.03,-0.3,-0.18,True
-3,Weighted Shots,weapon,172603.0,-0.16,-0.27,0.09,-0.45,-0.09,True
-3,Headhunter,weapon,167258.0,-0.34,-0.37,0.1,-0.57,-0.17,True
-3,Berserker,weapon,277794.0,-0.35,-0.45,0.07,-0.59,-0.31,True
-3,Spirit Rend,weapon,169429.0,-0.33,-0.54,0.09,-0.72,-0.36,True
-3,Express Shot,weapon,150521.0,-0.52,-0.58,0.1,-0.78,-0.38,True
-3,Surge of Power,spirit,333516.0,-0.37,-0.61,0.07,-0.75,-0.47,True
-3,Ballistic Enchantment,weapon,135626.0,-0.53,-0.62,0.11,-0.84,-0.4,True
-3,Veil Walker,vitality,62732.0,-0.65,-0.63,0.17,-0.96,-0.3,True
-3,Knockdown,spirit,146426.0,-0.47,-0.65,0.11,-0.87,-0.43,True
-3,Radiant Regeneration,spirit,235788.0,-0.56,-0.73,0.08,-0.89,-0.57,True
-3,Silence Wave,spirit,18741.0,-0.57,-0.74,0.28,-1.29,-0.19,True
-3,Escalating Resilience,weapon,94411.0,-0.65,-0.8,0.12,-1.04,-0.56,True
-3,Majestic Leap,vitality,54555.0,-0.93,-0.84,0.17,-1.17,-0.51,True
-3,Warp Stone,vitality,324677.0,-0.87,-1.0,0.07,-1.14,-0.86,True
-3,Counterspell,vitality,197429.0,-0.96,-1.06,0.09,-1.24,-0.88,True
-3,Rescue Beam,vitality,63374.0,-0.76,-1.06,0.16,-1.37,-0.75,True
-3,Shadow Weave,weapon,74338.0,-1.07,-1.14,0.15,-1.43,-0.85,True
-3,Cultist Sacrifice,weapon,281854.0,-0.97,-1.17,0.08,-1.33,-1.01,True
-3,Metal Skin,vitality,77519.0,-1.32,-1.47,0.15,-1.76,-1.18,True
-3,Disarming Hex,spirit,71009.0,-1.32,-1.47,0.15,-1.76,-1.18,True
-3,Fury Trance,vitality,30172.0,-1.3,-1.57,0.23,-2.02,-1.12,True
-3,Blood Tribute,weapon,20487.0,-1.66,-1.77,0.26,-2.28,-1.26,True
-4,Magic Carpet,spirit,51453.0,1.24,1.17,0.16,0.86,1.48,True
-4,Cheat Death,vitality,104339.0,1.31,1.11,0.11,0.89,1.33,True
-4,Indomitable,vitality,259516.0,0.96,0.82,0.07,0.68,0.96,True
-4,Lightning Scroll,spirit,81209.0,0.9,0.67,0.12,0.43,0.91,True
-4,Spellbreaker,vitality,208649.0,0.68,0.54,0.08,0.38,0.7,True
-4,Mystic Reverb,spirit,352966.0,0.55,0.49,0.06,0.37,0.61,True
-4,Escalating Exposure,spirit,640965.0,0.63,0.39,0.04,0.31,0.47,True
-4,Silencer,weapon,183867.0,0.59,0.37,0.08,0.21,0.53,True
-4,Frenzy,weapon,65307.0,0.35,0.26,0.13,0.01,0.51,True
-4,Juggernaut,vitality,290079.0,0.28,0.13,0.06,0.01,0.25,True
-4,Armor Piercer,weapon,68880.0,0.33,0.1,0.14,-0.17,0.37,False
-4,Healing Tempo,vitality,137668.0,0.24,-0.02,0.09,-0.2,0.16,False
-4,Divine Barrier,vitality,80838.0,0.19,-0.04,0.12,-0.28,0.2,False
-4,Infuser,vitality,146815.0,0.27,-0.08,0.09,-0.26,0.1,False
-4,Spirit Burn,spirit,591082.0,0.0,-0.09,0.04,-0.17,-0.01,True
-4,Witchmail,vitality,174595.0,-0.03,-0.16,0.08,-0.32,-0.0,False
-4,Lucky Shot,weapon,151469.0,-0.04,-0.2,0.09,-0.38,-0.02,True
-4,Diviner's Kevlar,vitality,91444.0,-0.1,-0.2,0.12,-0.44,0.04,False
-4,Vampiric Burst,vitality,193634.0,-0.07,-0.22,0.08,-0.38,-0.06,True
-4,Mercurial Magnum,spirit,254090.0,0.09,-0.23,0.07,-0.37,-0.09,True
-4,Refresher,spirit,194233.0,-0.03,-0.25,0.07,-0.39,-0.11,True
-4,Ricochet,weapon,293139.0,-0.0,-0.28,0.06,-0.4,-0.16,True
-4,Crushing Fists,weapon,229926.0,-0.07,-0.29,0.07,-0.43,-0.15,True
-4,Glass Cannon,weapon,107569.0,-0.34,-0.42,0.11,-0.64,-0.2,True
-4,Boundless Spirit,spirit,1082675.0,-0.32,-0.46,0.03,-0.52,-0.4,True
-4,Siphon Bullets,vitality,189658.0,-0.34,-0.49,0.08,-0.65,-0.33,True
-4,Transcendent Cooldown,spirit,691769.0,-0.36,-0.49,0.03,-0.55,-0.43,True
-4,Capacitor,weapon,175313.0,-0.2,-0.54,0.09,-0.72,-0.36,True
-4,Crippling Headshot,weapon,131042.0,-0.43,-0.58,0.09,-0.76,-0.4,True
-4,Spiritual Overflow,weapon,307132.0,-0.41,-0.65,0.06,-0.77,-0.53,True
-4,Arctic Blast,spirit,189848.0,-0.68,-0.68,0.08,-0.84,-0.52,True
-4,Echo Shard,spirit,98729.0,-0.65,-0.71,0.12,-0.95,-0.47,True
-4,Inhibitor,vitality,85070.0,-0.52,-0.71,0.12,-0.95,-0.47,True
-4,Focus Lens,spirit,27600.0,-0.7,-0.77,0.22,-1.2,-0.34,True
-4,Unstoppable,vitality,167808.0,-0.59,-0.8,0.08,-0.96,-0.64,True
-4,Ethereal Shift,spirit,67955.0,-0.67,-0.81,0.13,-1.06,-0.56,True
-4,Vortex Web,spirit,61751.0,-0.62,-0.83,0.15,-1.12,-0.54,True
-4,Scourge,spirit,50645.0,-0.76,-0.87,0.15,-1.16,-0.58,True
-4,Colossus,vitality,68905.0,-0.7,-0.89,0.13,-1.14,-0.64,True
-4,Leech,vitality,252504.0,-0.74,-0.98,0.07,-1.12,-0.84,True
-4,Plated Armor,vitality,196025.0,-0.87,-1.01,0.09,-1.19,-0.83,True
-4,Phantom Strike,vitality,74330.0,-1.16,-1.32,0.13,-1.57,-1.07,True
-4,Spellslinger,weapon,118169.0,-1.27,-1.39,0.1,-1.59,-1.19,True
-4,Cursed Relic,spirit,79458.0,-1.31,-1.48,0.13,-1.73,-1.23,True
+1,Grit,vitality,438417.0,0.55,0.4,0.06,0.28,0.52,True
+1,Rebuttal,vitality,78252.0,0.48,0.36,0.16,0.05,0.67,True
+1,Mystic Expansion,spirit,971793.0,0.51,0.36,0.04,0.28,0.44,True
+1,Melee Lifesteal,vitality,415041.0,0.35,0.27,0.07,0.13,0.41,True
+1,Mystic Burst,spirit,935300.0,0.22,0.19,0.04,0.11,0.27,True
+1,Spirit Strike,spirit,362666.0,0.22,0.17,0.07,0.03,0.31,True
+1,Sprint Boots,vitality,682431.0,0.24,0.13,0.05,0.03,0.23,True
+1,Restorative Shot,weapon,674397.0,0.15,0.09,0.05,-0.01,0.19,False
+1,Close Quarters,weapon,549618.0,0.16,0.03,0.05,-0.07,0.13,False
+1,High-Velocity Rounds,weapon,601996.0,0.09,-0.0,0.05,-0.1,0.1,False
+1,Extra Charge,spirit,920404.0,0.15,-0.01,0.04,-0.09,0.07,False
+1,Extra Health,vitality,518239.0,0.02,-0.09,0.06,-0.21,0.03,False
+1,Extra Spirit,spirit,1269206.0,0.04,-0.1,0.03,-0.16,-0.04,True
+1,Extra Stamina,vitality,639809.0,-0.3,-0.39,0.05,-0.49,-0.29,True
+1,Headshot Booster,weapon,208332.0,-0.48,-0.48,0.1,-0.68,-0.28,True
+1,Extended Magazine,weapon,447211.0,-0.31,-0.49,0.06,-0.61,-0.37,True
+1,Mystic Regeneration,spirit,241159.0,-0.35,-0.5,0.09,-0.68,-0.32,True
+1,Rapid Rounds,weapon,541297.0,-0.43,-0.6,0.05,-0.7,-0.5,True
+1,Monster Rounds,weapon,496343.0,-0.51,-0.71,0.06,-0.83,-0.59,True
+1,Extra Regen,vitality,476492.0,-0.66,-0.84,0.06,-0.96,-0.72,True
+1,Rusted Barrel,spirit,78897.0,-1.21,-1.34,0.16,-1.65,-1.03,True
+1,Healing Rite,vitality,121103.0,-1.56,-1.8,0.13,-2.05,-1.55,True
+1,Golden Goose Egg,spirit,55500.0,-2.63,-2.86,0.2,-3.25,-2.47,True
+2,Enchanter's Emblem,vitality,541301.0,1.7,1.59,0.05,1.49,1.69,True
+2,Healbane,vitality,722316.0,1.47,1.33,0.04,1.25,1.41,True
+2,Weapon Shielding,vitality,124497.0,1.17,1.02,0.12,0.78,1.26,True
+2,Battle Vest,vitality,719672.0,0.79,0.66,0.04,0.58,0.74,True
+2,Bullet Resist Shredder,spirit,357955.0,0.87,0.65,0.07,0.51,0.79,True
+2,Mystic Slow,spirit,105709.0,0.87,0.65,0.12,0.41,0.89,True
+2,Mystic Vulnerability,spirit,669255.0,0.82,0.62,0.04,0.54,0.7,True
+2,Spirit Shielding,vitality,247374.0,0.7,0.56,0.08,0.4,0.72,True
+2,Trophy Collector,vitality,424797.0,0.64,0.55,0.06,0.43,0.67,True
+2,Spirit Lifesteal,vitality,725675.0,0.64,0.44,0.04,0.36,0.52,True
+2,Reactive Barrier,vitality,265400.0,0.51,0.42,0.07,0.28,0.56,True
+2,Stalker,weapon,367269.0,0.39,0.35,0.07,0.21,0.49,True
+2,Melee Charge,weapon,263809.0,0.5,0.34,0.08,0.18,0.5,True
+2,Suppressor,spirit,127908.0,0.59,0.33,0.12,0.09,0.57,True
+2,Enduring Speed,vitality,602115.0,0.44,0.31,0.05,0.21,0.41,True
+2,Opening Rounds,weapon,474413.0,0.35,0.25,0.06,0.13,0.37,True
+2,Debuff Reducer,vitality,245091.0,0.26,0.12,0.07,-0.02,0.26,False
+2,Duration Extender,spirit,413397.0,0.23,0.08,0.06,-0.04,0.2,False
+2,Guardian Ward,vitality,115848.0,0.29,0.06,0.12,-0.18,0.3,False
+2,Long Range,weapon,173519.0,-0.05,0.04,0.1,-0.16,0.24,False
+2,Improved Spirit,spirit,1245024.0,0.11,-0.01,0.03,-0.07,0.05,False
+2,Spirit Shredder,weapon,172290.0,0.15,-0.01,0.09,-0.19,0.17,False
+2,Cold Front,spirit,257179.0,-0.04,-0.03,0.08,-0.19,0.13,False
+2,Mystic Shot,weapon,241878.0,-0.08,-0.05,0.08,-0.21,0.11,False
+2,Fleetfoot,weapon,218971.0,0.06,-0.07,0.09,-0.25,0.11,False
+2,Quicksilver Reload,spirit,468769.0,0.03,-0.12,0.06,-0.24,-0.0,False
+2,Compress Cooldown,spirit,866414.0,-0.1,-0.2,0.04,-0.28,-0.12,True
+2,Arcane Surge,spirit,222381.0,0.03,-0.2,0.09,-0.38,-0.02,True
+2,Weakening Headshot,weapon,137773.0,-0.09,-0.21,0.11,-0.43,0.01,False
+2,Titanic Magazine,weapon,523021.0,-0.07,-0.24,0.05,-0.34,-0.14,True
+2,Swift Striker,weapon,570391.0,-0.17,-0.31,0.05,-0.41,-0.21,True
+2,Split Shot,weapon,85089.0,-0.06,-0.36,0.14,-0.63,-0.09,True
+2,Recharging Rush,weapon,183118.0,-0.3,-0.36,0.1,-0.56,-0.16,True
+2,Bullet Lifesteal,vitality,335626.0,-0.3,-0.48,0.07,-0.62,-0.34,True
+2,Restorative Locket,vitality,24992.0,-0.42,-0.55,0.27,-1.08,-0.02,True
+2,Active Reload,weapon,116087.0,-0.26,-0.59,0.13,-0.84,-0.34,True
+2,Slowing Bullets,weapon,112448.0,-0.54,-0.61,0.12,-0.85,-0.37,True
+2,Healing Booster,vitality,294379.0,-0.39,-0.63,0.07,-0.77,-0.49,True
+2,Slowing Hex,spirit,250849.0,-0.76,-0.91,0.08,-1.07,-0.75,True
+2,Intensifying Magazine,weapon,80461.0,-0.67,-0.94,0.15,-1.23,-0.65,True
+2,Return Fire,vitality,20288.0,-0.94,-0.99,0.28,-1.54,-0.44,True
+2,Spirit Sap,spirit,26557.0,-1.0,-1.06,0.25,-1.55,-0.57,True
+2,Kinetic Dash,weapon,114086.0,-1.15,-1.28,0.13,-1.53,-1.03,True
+3,Torment Pulse,spirit,336750.0,1.81,1.67,0.07,1.53,1.81,True
+3,Spirit Resilience,vitality,629028.0,0.99,0.86,0.04,0.78,0.94,True
+3,Heroic Aura,weapon,68061.0,0.93,0.73,0.15,0.44,1.02,True
+3,Decay,spirit,89809.0,0.79,0.6,0.14,0.33,0.87,True
+3,Greater Expansion,spirit,824355.0,0.72,0.56,0.03,0.5,0.62,True
+3,Spirit Snatch,spirit,352936.0,0.61,0.55,0.06,0.43,0.67,True
+3,Dispel Magic,vitality,364736.0,0.58,0.49,0.06,0.37,0.61,True
+3,Lifestrike,vitality,270367.0,0.58,0.46,0.07,0.32,0.6,True
+3,Hollow Point,weapon,124660.0,0.42,0.43,0.11,0.21,0.65,True
+3,Superior Duration,spirit,525724.0,0.57,0.42,0.05,0.32,0.52,True
+3,Bullet Resilience,vitality,128458.0,0.5,0.36,0.11,0.14,0.58,True
+3,Tesla Bullets,weapon,221797.0,0.64,0.29,0.09,0.11,0.47,True
+3,Healing Nova,vitality,37286.0,0.58,0.29,0.2,-0.1,0.68,False
+3,Fortitude,vitality,462265.0,0.34,0.25,0.06,0.13,0.37,True
+3,Hunter's Aura,weapon,259230.0,0.3,0.24,0.07,0.1,0.38,True
+3,Rapid Recharge,spirit,778497.0,0.19,0.02,0.04,-0.06,0.1,False
+3,Sharpshooter,weapon,206495.0,-0.15,-0.06,0.09,-0.24,0.12,False
+3,Stamina Mastery,vitality,433649.0,-0.11,-0.14,0.05,-0.24,-0.04,True
+3,Burst Fire,weapon,303491.0,0.07,-0.14,0.07,-0.28,-0.0,False
+3,Toxic Bullets,weapon,355674.0,0.01,-0.17,0.06,-0.29,-0.05,True
+3,Tankbuster,spirit,890222.0,-0.15,-0.17,0.03,-0.23,-0.11,True
+3,Point Blank,weapon,285652.0,-0.07,-0.18,0.07,-0.32,-0.04,True
+3,Superior Cooldown,spirit,1004132.0,-0.12,-0.21,0.03,-0.27,-0.15,True
+3,Spirit Rend,weapon,142027.0,-0.1,-0.27,0.1,-0.47,-0.07,True
+3,Alchemical Fire,weapon,38915.0,-0.21,-0.34,0.2,-0.73,0.05,False
+3,Weighted Shots,weapon,151915.0,-0.31,-0.38,0.1,-0.58,-0.18,True
+3,Headhunter,weapon,146898.0,-0.41,-0.41,0.11,-0.63,-0.19,True
+3,Surge of Power,spirit,277326.0,-0.24,-0.46,0.07,-0.6,-0.32,True
+3,Radiant Regeneration,spirit,200551.0,-0.41,-0.56,0.09,-0.74,-0.38,True
+3,Berserker,weapon,237295.0,-0.52,-0.58,0.07,-0.72,-0.44,True
+3,Majestic Leap,vitality,45355.0,-0.82,-0.67,0.19,-1.04,-0.3,True
+3,Knockdown,spirit,121189.0,-0.57,-0.74,0.12,-0.98,-0.5,True
+3,Express Shot,weapon,132089.0,-0.72,-0.75,0.11,-0.97,-0.53,True
+3,Escalating Resilience,weapon,76333.0,-0.64,-0.75,0.14,-1.02,-0.48,True
+3,Ballistic Enchantment,weapon,112385.0,-0.76,-0.79,0.12,-1.03,-0.55,True
+3,Veil Walker,vitality,52501.0,-0.88,-0.81,0.18,-1.16,-0.46,True
+3,Warp Stone,vitality,285693.0,-0.74,-0.84,0.07,-0.98,-0.7,True
+3,Fury Trance,vitality,28706.0,-0.64,-0.91,0.24,-1.38,-0.44,True
+3,Silence Wave,spirit,16717.0,-0.76,-0.93,0.29,-1.5,-0.36,True
+3,Counterspell,vitality,163542.0,-0.93,-0.99,0.1,-1.19,-0.79,True
+3,Rescue Beam,vitality,52130.0,-0.79,-1.09,0.17,-1.42,-0.76,True
+3,Cultist Sacrifice,weapon,238108.0,-1.03,-1.16,0.09,-1.34,-0.98,True
+3,Shadow Weave,weapon,58246.0,-1.14,-1.16,0.17,-1.49,-0.83,True
+3,Disarming Hex,spirit,62725.0,-1.19,-1.31,0.16,-1.62,-1.0,True
+3,Metal Skin,vitality,63450.0,-1.39,-1.51,0.17,-1.84,-1.18,True
+3,Blood Tribute,weapon,16677.0,-1.61,-1.67,0.29,-2.24,-1.1,True
+4,Magic Carpet,spirit,44527.0,1.27,1.25,0.17,0.92,1.58,True
+4,Cheat Death,vitality,85399.0,1.38,1.19,0.12,0.95,1.43,True
+4,Indomitable,vitality,212457.0,0.84,0.73,0.07,0.59,0.87,True
+4,Lightning Scroll,spirit,66262.0,0.88,0.66,0.13,0.41,0.91,True
+4,Mystic Reverb,spirit,290328.0,0.57,0.53,0.06,0.41,0.65,True
+4,Spellbreaker,vitality,180366.0,0.61,0.51,0.09,0.33,0.69,True
+4,Escalating Exposure,spirit,539002.0,0.63,0.42,0.04,0.34,0.5,True
+4,Silencer,weapon,156060.0,0.54,0.35,0.09,0.17,0.53,True
+4,Juggernaut,vitality,244013.0,0.3,0.2,0.06,0.08,0.32,True
+4,Divine Barrier,vitality,63997.0,0.37,0.14,0.14,-0.13,0.41,False
+4,Frenzy,weapon,52948.0,0.13,0.06,0.15,-0.23,0.35,False
+4,Witchmail,vitality,142932.0,0.1,0.01,0.09,-0.17,0.19,False
+4,Diviner's Kevlar,vitality,73353.0,0.06,-0.01,0.13,-0.26,0.24,False
+4,Spirit Burn,spirit,494571.0,-0.02,-0.07,0.04,-0.15,0.01,False
+4,Healing Tempo,vitality,109904.0,0.21,-0.07,0.1,-0.27,0.13,False
+4,Refresher,spirit,160483.0,0.06,-0.13,0.08,-0.29,0.03,False
+4,Infuser,vitality,120235.0,0.17,-0.14,0.1,-0.34,0.06,False
+4,Mercurial Magnum,spirit,214584.0,0.1,-0.17,0.07,-0.31,-0.03,True
+4,Armor Piercer,weapon,63771.0,0.02,-0.19,0.14,-0.46,0.08,False
+4,Vampiric Burst,vitality,161543.0,-0.19,-0.32,0.09,-0.5,-0.14,True
+4,Lucky Shot,weapon,129763.0,-0.19,-0.34,0.1,-0.54,-0.14,True
+4,Echo Shard,spirit,80672.0,-0.34,-0.34,0.13,-0.59,-0.09,True
+4,Crushing Fists,weapon,186597.0,-0.16,-0.34,0.08,-0.5,-0.18,True
+4,Crippling Headshot,weapon,109349.0,-0.27,-0.38,0.1,-0.58,-0.18,True
+4,Glass Cannon,weapon,90643.0,-0.32,-0.38,0.12,-0.62,-0.14,True
+4,Boundless Spirit,spirit,888377.0,-0.28,-0.38,0.03,-0.44,-0.32,True
+4,Ricochet,weapon,246921.0,-0.14,-0.4,0.07,-0.54,-0.26,True
+4,Siphon Bullets,vitality,158211.0,-0.35,-0.44,0.09,-0.62,-0.26,True
+4,Transcendent Cooldown,spirit,564242.0,-0.34,-0.44,0.04,-0.52,-0.36,True
+4,Focus Lens,spirit,22247.0,-0.4,-0.44,0.24,-0.91,0.03,False
+4,Vortex Web,spirit,50797.0,-0.32,-0.54,0.16,-0.85,-0.23,True
+4,Capacitor,weapon,144914.0,-0.19,-0.54,0.1,-0.74,-0.34,True
+4,Inhibitor,vitality,70278.0,-0.42,-0.59,0.13,-0.84,-0.34,True
+4,Ethereal Shift,spirit,56307.0,-0.55,-0.66,0.14,-0.93,-0.39,True
+4,Arctic Blast,spirit,168009.0,-0.72,-0.72,0.09,-0.9,-0.54,True
+4,Spiritual Overflow,weapon,250004.0,-0.55,-0.75,0.07,-0.89,-0.61,True
+4,Plated Armor,vitality,167960.0,-0.72,-0.84,0.09,-1.02,-0.66,True
+4,Unstoppable,vitality,141101.0,-0.73,-0.93,0.09,-1.11,-0.75,True
+4,Colossus,vitality,54290.0,-0.84,-0.99,0.15,-1.28,-0.7,True
+4,Leech,vitality,210477.0,-0.8,-1.02,0.07,-1.16,-0.88,True
+4,Scourge,spirit,40151.0,-1.22,-1.3,0.18,-1.65,-0.95,True
+4,Spellslinger,weapon,102354.0,-1.37,-1.44,0.11,-1.66,-1.22,True
+4,Phantom Strike,vitality,62086.0,-1.42,-1.55,0.15,-1.84,-1.26,True
+4,Cursed Relic,spirit,63364.0,-1.47,-1.61,0.14,-1.88,-1.34,True
