@@ -116,6 +116,21 @@ def write_html() -> None:
     save(HTML, page.replace("window.EMBED = null;", f"window.EMBED = {blob};"))
 
 
+def one(f: pathlib.Path, a: advisor.Assets, ref: pa.Ref, me: int, rescore: bool) -> None:
+    """Rozebere, uloží a vypíše jeden stažený zápas."""
+    data = json.loads(gzip.decompress(f.read_bytes()))
+    if data["match_info"]["game_mode"] != 1 or len(data["match_info"]["players"]) != 12:
+        print(f"{f.name}: není normální hra 6 na 6, přeskakuji")
+        save(OUT / f"{f.name.split('.')[0]}.json", json.dumps({"skipped": "není normální hra 6 na 6"}))
+        return
+    r = pa.analyze(a, ref, data, me)
+    out = OUT / f"{r['match_id']}.json"
+    if rescore and out.exists() and r["start_time"] < data_window()["start"]:
+        r = keep_verdict(json.loads(out.read_text(encoding="utf-8")), r)
+    save(out, json.dumps(r, ensure_ascii=False))
+    print(f"{r['match_id']} přehodnocen" if rescore else text(r) + "\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("match_id", type=int, nargs="*")
@@ -132,27 +147,23 @@ def main() -> None:
         return
     a, ref = advisor.load_assets(), pa.load_ref()
     me = args.account or gamelog.account_id()
+    failed = []
     for f in files:
         if not f.exists():
             print(f"{f.name}: zápas není stažený (scripts/postgame.py)")
             continue
-        data = json.loads(gzip.decompress(f.read_bytes()))
-        if data["match_info"]["game_mode"] != 1 or len(data["match_info"]["players"]) != 12:
-            print(f"{f.name}: není normální hra 6 na 6, přeskakuji")
-            save(OUT / f"{f.name.split('.')[0]}.json", json.dumps({"skipped": "není normální hra 6 na 6"}))
-            continue
-        r = pa.analyze(a, ref, data, me)
-        out = OUT / f"{r['match_id']}.json"
-        if args.rescore and out.exists() and r["start_time"] < data_window()["start"]:
-            r = keep_verdict(json.loads(out.read_text(encoding="utf-8")), r)
-        save(out, json.dumps(r, ensure_ascii=False))
-        print(f"{r['match_id']} přehodnocen" if args.rescore else text(r) + "\n")
+        try:
+            one(f, a, ref, me, args.rescore)
+        except Exception as e:  # noqa: BLE001 – jeden zápas, který nejde rozebrat, nesmí zablokovat ostatní
+            failed.append(f"{f.name}: {e!r}")
     update_builds(a, ref)
     write_html()
     try:   # nový zápas hned přidat do osobní zkušenosti (tempo, bilance, předměty)
         personal_model.main()
     except Exception as e:  # noqa: BLE001 – rozbor je hotový, kvůli tomuhle nesmí skončit chybou
         print(f"osobní zkušenost se neobnovila: {e!r}")
+    if failed:   # ostatní zápasy jsou hotové; chybu zapíše spouštěč do data/postgame/errors.log
+        sys.exit("nepodařilo se rozebrat " + "; ".join(failed))
 
 
 if __name__ == "__main__":

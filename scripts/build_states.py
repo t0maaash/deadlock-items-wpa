@@ -29,6 +29,23 @@ SEED = 42
 OUT = pathlib.Path("data/states")
 
 
+def train_times(con: duckdb.DuckDBPyConnection, seed: float) -> None:
+    """Tabulka train_q: jeden náhodný čas v každém 5min okně zápasu, všechny sekundy zápasu stejně často.
+
+    Čas za koncem zápasu se zahodí. Posunutí na poslední sekundu dávalo po 40. minutě 30 % stavů, ve kterých už je
+    rozhodnuto, a model pak pozdní hře věřil víc, než měl.
+    """
+    con.execute(f"SELECT setseed({seed})")
+    con.execute("""
+    CREATE TABLE train_q AS
+    SELECT row_number() OVER () AS qid, match_id, t FROM (
+      SELECT m.match_id, m.duration_s, (w * 300 + floor(random() * 300))::INT AS t
+      FROM matches m, range(0, 20) AS r(w)
+    )
+    WHERE t < duration_s
+    """)
+
+
 def build_chunk(src: str, name: str, seed: float) -> tuple[int, int, int]:
     db = pathlib.Path("data/work.duckdb")
     db.unlink(missing_ok=True)
@@ -71,16 +88,7 @@ def build_chunk(src: str, name: str, seed: float) -> tuple[int, int, int]:
     """)
 
     # 2) tréninkové vzorky: jeden náhodný čas v každém 5min okně
-    con.execute(f"SELECT setseed({seed})")
-    con.execute("""
-    CREATE TABLE train_q AS
-    SELECT row_number() OVER () AS qid, match_id, t FROM (
-      SELECT m.match_id,
-             least(m.duration_s - 1, w * 300 + floor(random() * 300))::INT AS t
-      FROM matches m, range(0, 20) AS r(w)
-      WHERE w * 300 < m.duration_s
-    )
-    """)
+    train_times(con, seed)
     state.state_at(con, "train_q", "train_state0")
     con.execute(f"""
     COPY (

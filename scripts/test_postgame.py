@@ -1,4 +1,5 @@
-"""Testy scripts/postgame.py bez sítě a bez hry: python scripts/test_postgame.py"""
+"""Testy scripts/postgame.py a analyze_match.py bez sítě a bez hry: python scripts/test_postgame.py"""
+import gzip
 import json
 import pathlib
 import sys
@@ -67,6 +68,7 @@ def test_restart():
     import live_advisor
     assert pg.gamelog.log_event(b"Lobby 5 for Match 77 created") == ("join", 77)
     assert pg.gamelog.log_event(b"Lobby 5 for Match 77 destroyed") == ("end", 77)
+    assert pg.gamelog.log_event(b"ticket vport -1. match_id=0") is None   # poradce by se marně připojoval k zápasu 0
     d, log = fresh()
     r = pg.LogReader(log)
     live_advisor.GAME = d
@@ -139,6 +141,56 @@ def test_fetch():
             pass
 
 
-for t in (test_log, test_restart, test_fetch):
+def test_not_saved():
+    """Zápas, který se nepodařilo uložit, nesmí být „hotovo“, jinak by se už nikdy nestáhl."""
+    d, _ = fresh()
+    bad = json.loads(body())
+    del bad["match_info"]["winning_team"]
+    real = pg.gzip.compress
+
+    def full(_):
+        raise OSError(28, "plný disk")
+    with pg.Store(d) as st:
+        pg.finish(pg.add(st, 1), NOW - 600)
+        pg.fetch_due(st, ME, NOW, get=lambda *a: (200, json.dumps(bad).encode()))
+        assert status(st) == {"1": "čeká na data"}
+        pg.gzip.compress = full
+        try:
+            pg.fetch_due(st, ME, NOW + 1e4, get=lambda *a: (200, body()))
+        finally:
+            pg.gzip.compress = real
+        assert status(st) == {"1": "čeká na data"} and st.matches["1"]["next_try"] > NOW + 1e4
+        pg.fetch_due(st, ME, NOW + 1e5, get=lambda *a: (200, body()))
+        assert status(st) == {"1": "hotovo"} and st.raw("1").exists() and "error" not in st.matches["1"]
+
+
+def test_bad_match():
+    """Zápas, který nejde rozebrat, nezablokuje ostatní, ale chyba se neztratí."""
+    import analyze_match as am
+    d, _ = fresh()
+    am.RAW, am.OUT = d / "raw", d / "analysis"
+    am.RAW.mkdir()
+    for m in (1, 2, 3):
+        (am.RAW / f"{m}.json.gz").write_bytes(gzip.compress(json.dumps(
+            {"match_info": {"match_id": m, "game_mode": 1, "players": [0] * 12}}).encode()))
+
+    def analyze(a, ref, data, me):
+        if data["match_info"]["match_id"] == 1:
+            raise KeyError("neznámý hrdina")
+        return {"match_id": data["match_info"]["match_id"]}
+    done = []
+    am.advisor.load_assets = am.pa.load_ref = lambda: None
+    am.pa.analyze, am.text = analyze, lambda r: ""
+    am.update_builds, am.write_html, am.personal_model.main = lambda *a: done.append(1), lambda: done.append(2), lambda: done.append(3)
+    sys.argv = ["analyze_match.py", "--account", str(ME)]
+    try:
+        am.main()
+        raise AssertionError("chyba se ztratila")
+    except SystemExit as e:
+        assert "1.json.gz" in str(e) and "neznámý hrdina" in str(e)
+    assert sorted(f.stem for f in am.OUT.glob("*.json")) == ["2", "3"] and done == [1, 2, 3]
+
+
+for t in (test_log, test_restart, test_fetch, test_not_saved, test_bad_match):
     t()
     print(t.__name__, "OK")

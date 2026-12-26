@@ -124,7 +124,7 @@ class LogReader:
                     break
                 self.pos += len(line)
                 ev = gamelog.log_event(line)
-                if ev and (ev[1] or ev[0] == "exit"):
+                if ev:
                     out.append((*ev, gamelog.line_time(line, now) or now))
         return out
 
@@ -164,16 +164,17 @@ def accept(st: Store, mid: str, m: dict, body: bytes, me: int, now: float) -> No
     i = d["match_info"]
     end = i["start_time"] + i["duration_s"]
     p = next((p for p in i["players"] if p["account_id"] == me), None)
-    m.update(status="hotovo" if p else "cizí zápas", fetched_at=now, start_time=i["start_time"], real_end=end,
-             game_mode=i["game_mode"], match_mode=i["match_mode"], duration_s=i["duration_s"])
-    m.pop("next_try", None)
-    m.pop("error", None)
+    new = dict(status="hotovo" if p else "cizí zápas", fetched_at=now, start_time=i["start_time"], real_end=end,
+               game_mode=i["game_mode"], match_mode=i["match_mode"], duration_s=i["duration_s"])
     if p:
-        m.update(hero_id=p["hero_id"], won=p["team"] == i["winning_team"],
-                 build_id=(d.get("hero_build_ids") or {}).get(str(me)))
+        new.update(hero_id=p["hero_id"], won=p["team"] == i["winning_team"],
+                   build_id=(d.get("hero_build_ids") or {}).get(str(me)))
         tmp = st.raw(mid).with_suffix(".tmp")
         tmp.write_bytes(gzip.compress(body))
         os.replace(tmp, st.raw(mid))
+    m.update(new)   # až po uložení souboru: „hotovo“ bez souboru by se už nikdy nestáhlo
+    m.pop("next_try", None)
+    m.pop("error", None)
 
 
 def fetch_due(st: Store, me: int, now: float, retry: bool = False, get=request) -> int:
@@ -201,8 +202,8 @@ def fetch_due(st: Store, me: int, now: float, retry: bool = False, get=request) 
             try:
                 accept(st, mid, m, body, me, now)
                 done += 1
-            except (ValueError, KeyError, TypeError) as e:
-                code, body = 200, f"nečekaný tvar dat: {e!r}".encode()
+            except (ValueError, KeyError, TypeError, OSError) as e:
+                code, body = 200, f"zápas se nepodařilo zpracovat: {e!r}".encode()
         if m["status"] == "čeká na data":
             m.update(last_miss=now, next_try=now + wait_s(age), error=f"{code}: {body.decode('utf-8', 'replace')[:160]}")
             if age > GIVE_UP_S:

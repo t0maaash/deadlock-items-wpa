@@ -12,6 +12,7 @@ import duckdb
 import requests
 
 MANIFEST_URL = "https://data.deadlock-api.com/v2/manifest.json"
+ASSETS = ("assets.items", "assets.heroes")   # jen používané: pohled se při založení ptá API a výpadek zastaví přepočet
 
 
 @functools.lru_cache(maxsize=1)
@@ -42,7 +43,7 @@ def connect(threads: int | None = None) -> duckdb.DuckDBPyConnection:
 
 
 def create_views(con: duckdb.DuckDBPyConnection, match_player_files: list[dict] | None = None) -> None:
-    """Vytvoří view `match_player` (jen nad zadanými soubory) a asset views (assets.items, assets.heroes...)."""
+    """Vytvoří view `match_player` (jen nad zadanými soubory) a asset views (ASSETS)."""
     m = manifest()
     if match_player_files is not None:
         urls = [file_url(f) for f in match_player_files]
@@ -50,7 +51,7 @@ def create_views(con: duckdb.DuckDBPyConnection, match_player_files: list[dict] 
             f"CREATE OR REPLACE VIEW match_player AS SELECT * FROM read_vortex({urls!r})"
         )
     for name, view in m.get("views", {}).items():
-        if not name.startswith("assets."):
+        if name not in ASSETS:
             continue
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {name.split('.')[0]}")
         con.execute(f"CREATE OR REPLACE VIEW {name} AS {view['sql']}")

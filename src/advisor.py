@@ -29,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Společná regrese na zápasech, které složky neviděly (scripts/score_weights.py, reports/score_weights.csv, 23. 12. 2026):
 # hero 0,87 ± 0,08, ctx 0,38 ± 0,15, team 0,83 ± 0,18. lane 0,34 ± 0,24 na výhru není průkazné, na souly ano (z = 46).
 # Celek krát 0,8: nejlepší předmět je vždy zčásti šťastný odhad a 1 pb rozdílu ve skóre odpovídal 0,78 ± 0,10 pb výher.
+RARE_WPA = 0.0085   # o kolik je předmět, který hrdina skoro nekupuje, horší než jinde (reports/validace_2026-12-25.md)
 COMBO_W = {"hero": 0.70, "ctx": 0.30, "team": 0.66, "lane": 0.27}
 # Volba top hráčů: 0,16 pb za jednotku ln(lift) a nepřítele. Dřív 1 pb; vedle přímo změřeného vlivu nepřátel přidává
 # jen 0,20 ± 0,08, krát 0,8 (13,6 mil. nákupů na zápasech, ze kterých se vliv nepočítal).
@@ -47,7 +48,7 @@ class Assets:
     items: pd.DataFrame          # index item_id: name, slot, tier, cost, tagy, code
     heroes: pd.DataFrame         # index hero_id: name, spirit_share, hard_cc, soft_cc, heal
     hero_wpa: dict[tuple[int, int], float]   # (hero_id, item_id) -> WPA v pravděpodobnosti
-    global_wpa: dict[int, float]
+    global_wpa: dict[int, float]             # předmět bez vlastní hodnoty u hrdiny; očištěno o hrdiny, sníženo o RARE_WPA
     wp_model: object | None
     ctx_ref: dict[int, dict[str, float]]   # medián kontextu po 5min úsecích (scripts/build_live_models.py)
     pro: pd.DataFrame | None = None        # index (hero_id, enemy_id, item_id): lift, buys, m_vs
@@ -94,8 +95,8 @@ def load_assets(base: pathlib.Path = ROOT) -> Assets:
     hw = pd.read_csv(ROOT / "reports/hero_wpa.csv")
     hero_wpa = {(int(r.hero_id), name_to_id[r.name]): r.wpa_shrunk / 100
                 for r in hw.itertuples() if r.name in name_to_id}
-    gw = pd.read_csv(ROOT / "reports/wpa_items.csv")
-    global_wpa = {name_to_id[r.name]: r.wpa / 100 for r in gw.itertuples() if r.name in name_to_id}
+    gw = pd.read_csv(ROOT / "reports/wpa_items_hero_adjusted.csv")
+    global_wpa = {name_to_id[r.name]: r.wpa / 100 - RARE_WPA for r in gw.itertuples() if r.name in name_to_id}
     wp = base / "data/models/live_wp.joblib"
     ref_path = base / "data/models/ctx_reference.json"
     ref = {int(k): {c: (np.nan if v is None else v) for c, v in d.items()}
